@@ -10,6 +10,7 @@
 #include <gui/gui.h>
 #include <gui/view.h>
 #include <gui/view_stack.h>
+#include <gui/modules/loading.h>
 #include <gui/modules/popup.h>
 #include <gui/modules/widget.h>
 #include <gui/view_dispatcher.h>
@@ -42,23 +43,71 @@ typedef enum {
     ViewDatabase,
     ViewCleanup,
     ViewNotice,
+    ViewBlast,
+    ViewPlaylist,
+    ViewLoading,
 } ViewId;
 
 typedef enum {
     MenuUnsaved = 1,
     MenuRead,
-    MenuSettings,
     MenuVersion,
     MenuAuto,
     MenuKeys,
-    MenuClean,
+    MenuSort,
+    MenuClickVol,
+    MenuDeleteScanned,
+    MenuDeleteFavorites,
     MenuEmpty,
+    MenuPlaylistMk8,
 } MenuId;
 
-#define FILE_MAX     40
-#define MenuFileBase 400
+typedef enum {
+    ClickVolOff = 0,
+    ClickVolLow = 1,
+    ClickVolMed = 2,
+    ClickVolHigh = 3,
+    ClickVolMax = 4,
+} ClickVolume;
 
-#define APP_VERSION "1.1"
+#define FILE_MAX               40
+/* One database folder keeps this many names. Each name is stored twice (the
+ * folder list and the on-screen row), and a few hundred of those can exhaust
+ * the heap. Favorites and Scanned stay at FILE_MAX. */
+#define DIR_LIST_MAX           200
+#define MenuFileBase           400
+/* Show the system Loading hourglass after this much DB work (v1.2 PR #5). */
+#define DB_BUSY_SHOW_MS        200
+/* Cap one recursive tag walk so a pathological SD tree cannot hang forever. */
+#define COUNT_WALK_MAX_ENTRIES 20000
+
+#define APP_VERSION "1.3"
+
+/* Stable SD root. Do not use APP_DATA_PATH for browse/settings: Flipper maps
+ * /data via furi_thread_get_appid(), which follows the installed FAP filename.
+ * Installing as flipper_amiibo-1.3.fap pointed /data at an empty
+ * apps_data/flipper_amiibo-1.3/ while the real library stayed under
+ * apps_data/flipper_amiibo/ — Database/Favorites/Blast all showed "None yet". */
+#define AMIIBO_EXT_DATA_DIR  "/ext/apps_data/amiibo_emulator"
+#define AMIIBO_DB_PATH       AMIIBO_EXT_DATA_DIR "/db"
+#define AMIIBO_FAV_PATH      AMIIBO_EXT_DATA_DIR "/favorites"
+#define AMIIBO_SCAN_PATH     AMIIBO_EXT_DATA_DIR "/scanned"
+#define AMIIBO_SETTINGS_PATH AMIIBO_EXT_DATA_DIR "/auto_uid"
+#define AMIIBO_KEY_PATH      AMIIBO_EXT_DATA_DIR "/key_retail.bin"
+
+/* Carousel slots match gfx/carousel "Grid NN" numbers (0-based index = NN-1):
+ * 01 Database, 02 Favorites, 03 Scan, 04 Blast, 05 Playlist, 06 Settings,
+ * 07 Help, 08 About. */
+enum {
+    CarouselDatabase = 0,
+    CarouselFavorites = 1,
+    CarouselScan = 2,
+    CarouselBlast = 3,
+    CarouselPlaylist = 4,
+    CarouselSettings = 5,
+    CarouselHelp = 6,
+    CarouselAbout = 7,
+};
 
 typedef enum {
     UidFollowSetting,
@@ -70,6 +119,7 @@ typedef enum {
     OriginDatabase,
     OriginSaved,
     OriginUnsaved,
+    OriginBlast,
 } TagOrigin;
 
 typedef enum {
@@ -77,6 +127,7 @@ typedef enum {
     BrowseDatabase,
     BrowseSaved,
     BrowseUnsaved,
+    BrowseBlast,
 } BrowseFrom;
 
 typedef struct {
@@ -93,7 +144,11 @@ typedef struct {
     View* tag_buttons;
     ViewStack* tag_stack;
     Popup* popup;
+    Loading* loading;
     bool uid_confirm;
+    bool db_busy_active;
+    bool db_busy_shown;
+    uint32_t db_busy_started;
     FuriPubSub* input_pubsub;
     FuriPubSubSubscription* input_subscription;
     NotificationApp* notifications;
@@ -114,6 +169,32 @@ typedef struct {
     bool loaded;
     bool dirty;
     bool auto_uid;
+    bool sort_series;
+    ClickVolume click_vol;
+    bool list_cut;
+    bool cut_notice;
+    ViewId notice_return;
+    bool in_series;
+    bool in_other;
+    bool blast_list;
+    bool blasting;
+    bool blast_on_air;
+    uint32_t blast_phase_started;
+    uint32_t blast_index;
+    uint8_t blast_saved[AMIIBO_TAG_SIZE];
+    bool playlist_running;
+    bool playlist_on_air;
+    uint8_t playlist_index;
+    uint32_t playlist_list_index;
+    uint32_t playlist_last_advance;
+    FuriString* playlist_paths[21];
+    FuriString* playlist_root;
+    uint8_t playlist_found;
+    uint8_t open_series;
+    uint8_t series_ids[32];
+    uint8_t series_other[32];
+    uint8_t series_shown;
+    uint32_t series_index;
     bool keys_loaded;
     bool emulating;
     bool reading;
@@ -123,7 +204,7 @@ typedef struct {
     TagOrigin origin;
     BrowseFrom browse;
     ViewId current;
-    char key_path[96];
+    char key_path[192];
     uint32_t my_index;
     uint32_t settings_index;
     uint32_t saved_index;
@@ -163,6 +244,36 @@ static const char HELP[] = "This app can back up\n"
                            "sees that same\n"
                            "Amiibo.\n"
                            "\n"
+                           "Amiibo Blast lists\n"
+                           "your Favorites. Blast\n"
+                           "sends a new ID for\n"
+                           "1 second, pauses\n"
+
+                           "2 seconds, and repeats.\n"
+                           "It does not save that\n"
+                           "ID. Back ends the\n"
+                           "run.\n"
+                           "This needs the key\n"
+                           "file. A click can\n"
+                           "play when a new ID\n"
+                           "goes on air. Set the\n"
+                           "level in Settings.\n"
+                           "\n"
+                           "Amiibo Playlist\n"
+                           "Runs a fixed list of\n"
+                           "dumps from the Amiibo\n"
+                           "Database folder. The\n"
+                           "MK8 preset unlocks\n"
+                           "all amiibo-gated Mii\n"
+                           "costumes in Mario Kart\n"
+                           "8 Deluxe. Each dump\n"
+                           "stays on air until\n"
+                           "you press Next.\n"
+                           "UIDs stay the same.\n"
+                           "Back ends the run.\n"
+                           "A missing dump is\n"
+                           "skipped.\n"
+                           "\n"
                            "Key\n"
                            "The app cannot include\n"
                            "Nintendo's key file.\n"
@@ -180,9 +291,18 @@ static const char HELP[] = "This app can back up\n"
                            "your Amiibo.\n"
                            "\n"
                            "If you have the file,\n"
-                           "copy key_retail.bin\n"
-                           "into:\n"
+                           "put key_retail.bin in\n"
                            "apps_data/amiibo_emulator\n"
+                           "or in the Amiibo\n"
+                           "database folder:\n"
+                           "apps_data/amiibo_emulator/db\n"
+                           "Any subfolder under\n"
+                           "those trees is fine.\n"
+                           "\n"
+                           "Split keys work too:\n"
+                           "unfixed-info.bin and\n"
+                           "locked-secret.bin in\n"
+                           "the same folder.\n"
                            "\n"
                            "If amiibo_keys.bin is\n"
                            "already in the nfc\n"
@@ -226,6 +346,14 @@ static const char HELP[] = "This app can back up\n"
                            "first, then files,\n"
                            "A to Z.\n"
                            "\n"
+                           "Only Amiibo .bin and\n"
+                           "NTAG215 .nfc files\n"
+                           "are listed. A long\n"
+                           "folder shows the first\n"
+                           "200 and says so.\n"
+                           "Favorites and scans\n"
+                           "show the first 40.\n"
+                           "\n"
                            "A folder named ZE\n"
                            "always makes a new ID.\n"
                            "A folder named SSB\n"
@@ -246,11 +374,29 @@ static const char HELP[] = "This app can back up\n"
                            "another one on that\n"
                            "screen.\n"
                            "\n"
-                           "Clean added tags\n"
-                           "removes Favorites and\n"
-                           "scans. Hold Up for\n"
-                           "2 seconds. Database\n"
-                           "files stay.\n";
+                           "Sort lists chooses\n"
+                           "Unsorted or By Series\n"
+                           "for Favorites and\n"
+                           "Scanned Amiibos.\n"
+                           "\n"
+                           "Click volume sets\n"
+                           "Off, Low, Med, High,\n"
+                           "or Max for Blast\n"
+                           "clicks.\n"
+                           "Med is the default.\n"
+                           "Changing it plays a\n"
+                           "test click at that\n"
+                           "level.\n"
+                           "\n"
+                           "Delete Scanned Amiibos\n"
+                           "removes scans only.\n"
+                           "Delete Favorites\n"
+                           "removes favorites only.\n"
+                           "Hold Up for\n"
+
+                           "2 seconds. The\n"
+                           "downloaded database\n"
+                           "stays.\n";
 
 static const char ABOUT[] = "Amiibo is a trademark\n"
                             "of Nintendo.\n"
@@ -358,9 +504,93 @@ static void show_about(App* app) {
 
 static void show_menu(App* app);
 static void show_tag(App* app);
+static void blast_stop(App* app);
+static void playlist_stop(App* app);
 static void show_database(App* app);
+static void show_playlist_list(App* app);
 static void widget_callback(GuiButtonType button, InputType type, void* context);
 static void submenu_callback(void* context, uint32_t index);
+
+/* Transmit click for Blast and Settings preview (not Playlist).
+ * Off / Low / Med / High / Max (equal steps). Default Med.
+ *
+ * Uses furi_hal_speaker directly (not the notification queue) so NFC blink
+ * sequences and stealth-muted notification sound cannot swallow the beep. */
+static float click_volume_level(ClickVolume level) {
+    if(level == ClickVolLow) return 0.25f;
+    if(level == ClickVolMed) return 0.50f;
+    if(level == ClickVolHigh) return 0.75f;
+    if(level == ClickVolMax) return 1.00f;
+    return 0.0f;
+}
+
+static const char* click_volume_label(ClickVolume level) {
+    if(level == ClickVolOff) return "Click volume: Off";
+    if(level == ClickVolLow) return "Click volume: Low";
+    if(level == ClickVolMed) return "Click volume: Med";
+    if(level == ClickVolHigh) return "Click volume: High";
+    return "Click volume: Max";
+}
+
+static ClickVolume click_volume_next(ClickVolume level) {
+    return (ClickVolume)(((unsigned)level + 1u) % 5u);
+}
+
+static void amiibo_transmit_click(App* app) {
+    if(app->click_vol == ClickVolOff) return;
+    float vol = click_volume_level(app->click_vol);
+    if(vol <= 0.0f) return;
+    /* Direct HAL: unmistakable short beep, blocks the calling thread. */
+    if(furi_hal_speaker_acquire(250)) {
+        furi_hal_speaker_start(2000.0f, vol);
+        furi_delay_ms(120);
+        furi_hal_speaker_stop();
+        furi_hal_speaker_release();
+    }
+}
+
+typedef struct {
+    const char* costume;
+    const char* rel_path;
+    const char* alt_path;
+} PlaylistEntry;
+
+/* Relative to apps_data/amiibo_emulator/db (Full Set layout). */
+static const PlaylistEntry MK8_PLAYLIST[] = {
+    {"Mario", "Super Smash Bros Amiibo/Mario.bin", NULL},
+    {"Luigi", "Super Smash Bros Amiibo/Luigi.bin", NULL},
+    {"Peach", "Super Smash Bros Amiibo/Peach.bin", NULL},
+    {"Yoshi", "Super Smash Bros Amiibo/Yoshi.bin", NULL},
+    {"Donkey Kong", "Super Smash Bros Amiibo/Donkey Kong.bin", NULL},
+    {"Link", "Super Smash Bros Amiibo/Link.bin", NULL},
+    {"Captain Falcon", "Super Smash Bros Amiibo/Captain Falcon.bin", NULL},
+    {"Kirby", "Super Smash Bros Amiibo/Kirby.bin", NULL},
+    {"Samus", "Super Smash Bros Amiibo/Samus.bin", NULL},
+    {"Fox", "Super Smash Bros Amiibo/Fox.bin", NULL},
+    {"Toad", "Super Mario Amiibo/Toad.bin", NULL},
+    {"Bowser", "Super Smash Bros Amiibo/Bowser.bin", NULL},
+    {"Wario", "Super Smash Bros Amiibo/Wario.bin", NULL},
+    /* On David's Full Set: Smash uses "Rosalina & Luma.bin" (not "_"). */
+    {"Rosalina", "Super Smash Bros Amiibo/Rosalina & Luma.bin", "Super Mario Amiibo/Rosalina.bin"},
+    {"Pikmin", "Super Smash Bros Amiibo/Olimar.bin", NULL},
+    {"Animal Crossing", "Super Smash Bros Amiibo/Villager.bin", NULL},
+    {"Mega Man", "Super Smash Bros Amiibo/Mega Man.bin", NULL},
+    {"PAC-MAN", "Super Smash Bros Amiibo/Pac-Man.bin", NULL},
+    {"Sonic", "Super Smash Bros Amiibo/Sonic.bin", NULL},
+    /* David's SD: Smash dump is Inkling.bin (no "Girl"); Inkling Girl lives under Splatoon. */
+    {"Splatoon", "Super Smash Bros Amiibo/Inkling.bin", "Splatoon Amiibo/Inkling Girl.bin"},
+    {"Daisy", "Super Smash Bros Amiibo/Daisy.bin", "Super Mario Amiibo/Daisy.bin"},
+};
+
+#define MK8_PLAYLIST_COUNT (sizeof(MK8_PLAYLIST) / sizeof(MK8_PLAYLIST[0]))
+#define MK8_PLAYLIST_MAX   21
+
+_Static_assert(MK8_PLAYLIST_COUNT == MK8_PLAYLIST_MAX, "playlist size mismatch");
+
+/* Generic confirm body (preset name is the dialog header). Keep short for 128x64. */
+static const char PLAYLIST_CONFIRM_DESC[] = "Center emulates this\n"
+                                            "Amiibo, then Next.\n"
+                                            "Back exits.";
 
 static bool ends_with_i(const char* text, const char* suffix) {
     size_t text_len = strlen(text);
@@ -461,51 +691,219 @@ static const char* policy_label(const App* app) {
     return app->auto_uid ? "Auto UID: on" : "Auto UID: off";
 }
 
+static void save_settings(App* app);
+
 static void load_settings(App* app) {
     app->auto_uid = true;
+    app->sort_series = false;
+    app->click_vol = ClickVolMed;
     File* file = storage_file_alloc(app->storage);
-    if(storage_file_open(file, APP_DATA_PATH("auto_uid"), FSAM_READ, FSOM_OPEN_EXISTING)) {
-        char value = '1';
-        if(storage_file_read(file, &value, 1) == 1) app->auto_uid = value != '0';
+    if(storage_file_open(file, AMIIBO_SETTINGS_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        char value[4];
+        size_t read = storage_file_read(file, value, sizeof(value));
+        if(read >= 1) app->auto_uid = value[0] != '0';
+        if(read >= 2) app->sort_series = value[1] == '1';
+        if(read >= 3) {
+            unsigned level = (unsigned)(value[2] - '0');
+            if(level <= (unsigned)ClickVolMax) app->click_vol = (ClickVolume)level;
+        }
         storage_file_close(file);
+        if(read != 3) save_settings(app);
     }
     storage_file_free(file);
 }
 
 static void save_settings(App* app) {
     File* file = storage_file_alloc(app->storage);
-    if(storage_file_open(file, APP_DATA_PATH("auto_uid"), FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
-        char value = app->auto_uid ? '1' : '0';
-        storage_file_write(file, &value, 1);
+    if(storage_file_open(file, AMIIBO_SETTINGS_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+        char value[3];
+        value[0] = app->auto_uid ? '1' : '0';
+        value[1] = app->sort_series ? '1' : '0';
+        value[2] = (char)('0' + (unsigned)app->click_vol);
+        storage_file_write(file, value, sizeof(value));
         storage_file_close(file);
     }
     storage_file_free(file);
 }
 
+/* Flexible key discovery (ported from PR #2). Uses AMIIBO_* roots so FAP
+ * filename remapping cannot hide keys the way APP_DATA_PATH did. */
+#define KEY_HALF_SIZE        (AMIIBO_KEY_SIZE / 2)
+#define KEY_WALK_MAX_DEPTH   6
+#define KEY_WALK_MAX_DIRS    200
+#define KEY_WALK_MAX_ENTRIES 800
+
+typedef struct {
+    uint16_t dirs;
+    uint16_t entries;
+} KeyWalkBudget;
+
+static bool name_eq_i(const char* left, const char* right) {
+    while(*left && *right) {
+        char a = *left++;
+        char b = *right++;
+        if(a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+        if(b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+        if(a != b) return false;
+    }
+    return *left == '\0' && *right == '\0';
+}
+
+static bool load_retail_key_at(App* app, const char* path) {
+    uint8_t bytes[AMIIBO_KEY_SIZE];
+    File* file = storage_file_alloc(app->storage);
+    bool opened = storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING);
+    size_t read = 0;
+    if(opened && storage_file_size(file) == sizeof(bytes)) {
+        read = storage_file_read(file, bytes, sizeof(bytes));
+    }
+    if(opened) storage_file_close(file);
+    storage_file_free(file);
+    if(read != sizeof(bytes) || !amiibo_keys_from_bytes(&app->keys, bytes, read)) return false;
+    app->keys_loaded = true;
+    snprintf(app->key_path, sizeof(app->key_path), "%s", path);
+    return true;
+}
+
+static bool load_split_keys_at(
+    App* app,
+    const char* dir,
+    const char* unfixed_name,
+    const char* locked_name) {
+    char path_unfixed[192];
+    char path_locked[192];
+    if(snprintf(path_unfixed, sizeof(path_unfixed), "%s/%s", dir, unfixed_name) >=
+       (int)sizeof(path_unfixed)) {
+        return false;
+    }
+    if(snprintf(path_locked, sizeof(path_locked), "%s/%s", dir, locked_name) >=
+       (int)sizeof(path_locked)) {
+        return false;
+    }
+
+    uint8_t bytes[AMIIBO_KEY_SIZE];
+    File* file = storage_file_alloc(app->storage);
+    size_t read_unfixed = 0;
+    size_t read_locked = 0;
+    if(storage_file_open(file, path_unfixed, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        read_unfixed = storage_file_read(file, bytes, KEY_HALF_SIZE);
+        storage_file_close(file);
+    }
+    if(read_unfixed == KEY_HALF_SIZE &&
+       storage_file_open(file, path_locked, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        read_locked = storage_file_read(file, bytes + KEY_HALF_SIZE, KEY_HALF_SIZE);
+        storage_file_close(file);
+    }
+    storage_file_free(file);
+
+    if(read_unfixed != KEY_HALF_SIZE || read_locked != KEY_HALF_SIZE) return false;
+    if(!amiibo_keys_from_bytes(&app->keys, bytes, AMIIBO_KEY_SIZE)) return false;
+    app->keys_loaded = true;
+    snprintf(app->key_path, sizeof(app->key_path), "%s", path_unfixed);
+    return true;
+}
+
+static bool walk_for_keys(App* app, const char* dir, uint8_t depth, KeyWalkBudget* budget) {
+    if(depth > KEY_WALK_MAX_DEPTH || budget->dirs >= KEY_WALK_MAX_DIRS ||
+       budget->entries >= KEY_WALK_MAX_ENTRIES) {
+        return false;
+    }
+    budget->dirs++;
+
+    File* handle = storage_file_alloc(app->storage);
+    if(!storage_dir_open(handle, dir)) {
+        storage_file_free(handle);
+        return false;
+    }
+
+    FileInfo info;
+    char name[128];
+    char unfixed_name[128];
+    char locked_name[128];
+    unfixed_name[0] = '\0';
+    locked_name[0] = '\0';
+
+    while(budget->entries < KEY_WALK_MAX_ENTRIES &&
+          storage_dir_read(handle, &info, name, (uint16_t)sizeof(name))) {
+        budget->entries++;
+        if(name[0] == '\0' || name[0] == '.') continue;
+        if((info.flags & FSF_DIRECTORY) != 0) continue;
+        if(name_eq_i(name, "key_retail.bin")) {
+            char path[192];
+            if(snprintf(path, sizeof(path), "%s/%s", dir, name) < (int)sizeof(path) &&
+               load_retail_key_at(app, path)) {
+                storage_dir_close(handle);
+                storage_file_free(handle);
+                return true;
+            }
+        } else if(name_eq_i(name, "unfixed-info.bin")) {
+            snprintf(unfixed_name, sizeof(unfixed_name), "%s", name);
+        } else if(name_eq_i(name, "locked-secret.bin")) {
+            snprintf(locked_name, sizeof(locked_name), "%s", name);
+        }
+    }
+
+    if(unfixed_name[0] != '\0' && locked_name[0] != '\0' &&
+       load_split_keys_at(app, dir, unfixed_name, locked_name)) {
+        storage_dir_close(handle);
+        storage_file_free(handle);
+        return true;
+    }
+
+    storage_dir_close(handle);
+    if(budget->dirs >= KEY_WALK_MAX_DIRS || budget->entries >= KEY_WALK_MAX_ENTRIES ||
+       depth >= KEY_WALK_MAX_DEPTH) {
+        storage_file_free(handle);
+        return false;
+    }
+
+    if(!storage_dir_open(handle, dir)) {
+        storage_file_free(handle);
+        return false;
+    }
+    /* Second pass only descends; entry budget was charged on the first pass. */
+    while(storage_dir_read(handle, &info, name, (uint16_t)sizeof(name))) {
+        if(name[0] == '\0' || name[0] == '.') continue;
+        if((info.flags & FSF_DIRECTORY) == 0) continue;
+        if(budget->dirs >= KEY_WALK_MAX_DIRS || budget->entries >= KEY_WALK_MAX_ENTRIES) break;
+        char child[192];
+        if(snprintf(child, sizeof(child), "%s/%s", dir, name) >= (int)sizeof(child)) continue;
+        if(walk_for_keys(app, child, (uint8_t)(depth + 1), budget)) {
+            storage_dir_close(handle);
+            storage_file_free(handle);
+            return true;
+        }
+    }
+    storage_dir_close(handle);
+    storage_file_free(handle);
+    return false;
+}
+
+static bool search_keys_under(App* app, const char* root) {
+    KeyWalkBudget budget = {.dirs = 0, .entries = 0};
+    return walk_for_keys(app, root, 0, &budget);
+}
+
 static void load_keys(App* app) {
-    const char* paths[] = {
-        APP_DATA_PATH("key_retail.bin"),
+    const char* fixed_retail[] = {
+        AMIIBO_KEY_PATH,
         "/ext/nfc/assets/amiibo_keys.bin",
         "/ext/nfc/amiibo_keys.bin",
     };
     app->keys_loaded = false;
     app->key_path[0] = '\0';
-    uint8_t bytes[AMIIBO_KEY_SIZE];
-    for(size_t i = 0; i < COUNT_OF(paths); i++) {
-        File* file = storage_file_alloc(app->storage);
-        bool opened = storage_file_open(file, paths[i], FSAM_READ, FSOM_OPEN_EXISTING);
-        size_t read = 0;
-        if(opened && storage_file_size(file) == sizeof(bytes)) {
-            read = storage_file_read(file, bytes, sizeof(bytes));
-        }
-        storage_file_close(file);
-        storage_file_free(file);
-        if(read == sizeof(bytes) && amiibo_keys_from_bytes(&app->keys, bytes, read)) {
-            app->keys_loaded = true;
-            snprintf(app->key_path, sizeof(app->key_path), "%s", paths[i]);
-            return;
-        }
+
+    for(size_t i = 0; i < COUNT_OF(fixed_retail); i++) {
+        if(load_retail_key_at(app, fixed_retail[i])) return;
     }
+
+    if(load_split_keys_at(app, AMIIBO_EXT_DATA_DIR, "unfixed-info.bin", "locked-secret.bin")) {
+        return;
+    }
+
+    /* App data tree first, then the downloaded Amiibo library root. */
+    if(search_keys_under(app, AMIIBO_EXT_DATA_DIR)) return;
+    search_keys_under(app, AMIIBO_DB_PATH);
 }
 
 static void pages_from_tag(App* app) {
@@ -662,17 +1060,11 @@ static void set_read_path(App* app) {
     if(n == 0) {
         char uid_text[20];
         format_uid(uid, uid_text, sizeof(uid_text));
-        furi_string_printf(app->path, "%s/%s.bin", APP_DATA_PATH("scanned"), uid_text);
+        furi_string_printf(app->path, "%s/%s.bin", AMIIBO_SCAN_PATH, uid_text);
         return;
     }
     furi_string_printf(
-        app->path,
-        "%s/%s_%02X%02X%02X.bin",
-        APP_DATA_PATH("scanned"),
-        safe,
-        uid[4],
-        uid[5],
-        uid[6]);
+        app->path, "%s/%s_%02X%02X%02X.bin", AMIIBO_SCAN_PATH, safe, uid[4], uid[5], uid[6]);
 }
 
 typedef struct {
@@ -711,6 +1103,13 @@ static void tag_buttons_draw(Canvas* canvas, void* context) {
     App* app = model->app;
     if(app->current != ViewTag || app->uid_confirm) return;
 
+    if(app->origin == OriginBlast) {
+        canvas_set_font(canvas, FontSecondary);
+        uint8_t mid_w = tag_button_width(canvas, "Blast", true);
+        tag_button_draw(canvas, (128 - mid_w) / 2, mid_w, "Blast", 'C');
+        return;
+    }
+
     const char* left = app->origin == OriginSaved ? "New UID" : "Fav";
     const char* right = app->origin == OriginDatabase ? "New UID" : "Del";
     canvas_set_font(canvas, FontSecondary);
@@ -726,7 +1125,16 @@ static void tag_buttons_draw(Canvas* canvas, void* context) {
 
 static bool tag_buttons_input(InputEvent* event, void* context) {
     App* app = context;
+    /* Blast: left Back via widget. Playlist: Left Back + Center Next via widget. */
+    if(app->blasting || app->playlist_running) return false;
     if(app->current != ViewTag || app->uid_confirm) return false;
+    if(app->origin == OriginBlast) {
+        if(event->key == InputKeyOk) {
+            widget_callback(GuiButtonTypeCenter, event->type, app);
+            return true;
+        }
+        return false;
+    }
     if(event->key == InputKeyLeft) {
         widget_callback(GuiButtonTypeLeft, event->type, app);
         return true;
@@ -1006,7 +1414,80 @@ static void list_select(App* app, uint32_t index) {
         true);
 }
 
-static unsigned count_tags_in(App* app, const char* folder) {
+static bool bin_size_ok(uint64_t size) {
+    return size == 520 || size == 540 || size == 572;
+}
+
+/* Flipper NFC text, not a full parse. Amiibo dumps are NTAG215: 135 pages. */
+static bool nfc_header_is_amiibo(Storage* storage, const char* path) {
+    File* file = storage_file_alloc(storage);
+    bool ok = false;
+    if(storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        char* buf = malloc(768);
+        if(buf) {
+            size_t n = storage_file_read(file, buf, 767);
+            buf[n] = '\0';
+            const char* pages = strstr(buf, "Pages total:");
+            if(pages) {
+                pages += strlen("Pages total:");
+                while(*pages == ' ' || *pages == '\t')
+                    pages++;
+                unsigned total = 0;
+                bool digits = false;
+                while(*pages >= '0' && *pages <= '9') {
+                    digits = true;
+                    total = total * 10u + (unsigned)(*pages - '0');
+                    if(total > 1000u) break;
+                    pages++;
+                }
+                bool ultralight = strstr(buf, "NTAG215") != NULL ||
+                                  strstr(buf, "Ultralight") != NULL;
+                ok = digits && total == 135 && ultralight;
+            } else if(strstr(buf, "NTAG215") != NULL) {
+                ok = true;
+            }
+            free(buf);
+        }
+        storage_file_close(file);
+    }
+    storage_file_free(file);
+    return ok;
+}
+
+static bool dump_ok(Storage* storage, const char* path, const char* name, const FileInfo* info) {
+    if(name[0] == '\0' || name[0] == '.') return false;
+    if(ends_with_i(name, ".bin")) return bin_size_ok(info->size);
+    if(ends_with_i(name, ".nfc")) return nfc_header_is_amiibo(storage, path);
+    return false;
+}
+
+static void db_busy_begin(App* app) {
+    app->db_busy_active = true;
+    app->db_busy_shown = false;
+    app->db_busy_started = furi_get_tick();
+}
+
+static void db_busy_pulse(App* app) {
+    if(!app->db_busy_active) return;
+    if(app->db_busy_shown) return;
+    if(furi_get_tick() - app->db_busy_started < furi_ms_to_ticks(DB_BUSY_SHOW_MS)) return;
+    /* Hourglass from the system Loading view; elevate timers so it animates. */
+    furi_timer_set_thread_priority(FuriTimerThreadPriorityElevated);
+    view_dispatcher_switch_to_view(app->dispatcher, ViewLoading);
+    app->db_busy_shown = true;
+}
+
+static void db_busy_end(App* app) {
+    if(!app->db_busy_active) return;
+    if(app->db_busy_shown) {
+        furi_timer_set_thread_priority(FuriTimerThreadPriorityNormal);
+    }
+    app->db_busy_active = false;
+    app->db_busy_shown = false;
+}
+
+/* Recursive tag walk with busy pulses and an entry cap. */
+static unsigned count_tags_walk(App* app, const char* folder, uint16_t* walked) {
     unsigned count = 0;
     FuriString** subs = NULL;
     uint16_t sub_count = 0;
@@ -1015,7 +1496,10 @@ static unsigned count_tags_in(App* app, const char* folder) {
     if(storage_dir_open(dir, folder)) {
         FileInfo info;
         char name[128];
-        while(storage_dir_read(dir, &info, name, (uint16_t)sizeof(name))) {
+        while(*walked < COUNT_WALK_MAX_ENTRIES &&
+              storage_dir_read(dir, &info, name, (uint16_t)sizeof(name))) {
+            (*walked)++;
+            db_busy_pulse(app);
             if(name[0] == '\0' || name[0] == '.') continue;
             if(info.flags & FSF_DIRECTORY) {
                 if(sub_count == sub_cap) {
@@ -1027,26 +1511,34 @@ static unsigned count_tags_in(App* app, const char* folder) {
                 }
                 subs[sub_count++] = furi_string_alloc_printf("%s/%s", folder, name);
             } else if(ends_with_i(name, ".bin") || ends_with_i(name, ".nfc")) {
-                count++;
+                FuriString* path = furi_string_alloc_printf("%s/%s", folder, name);
+                if(dump_ok(app->storage, furi_string_get_cstr(path), name, &info)) count++;
+                furi_string_free(path);
             }
         }
         storage_dir_close(dir);
     }
     storage_file_free(dir);
     for(uint16_t i = 0; i < sub_count; i++) {
-        count += count_tags_in(app, furi_string_get_cstr(subs[i]));
+        if(*walked < COUNT_WALK_MAX_ENTRIES) {
+            count += count_tags_walk(app, furi_string_get_cstr(subs[i]), walked);
+        }
         furi_string_free(subs[i]);
     }
     free(subs);
     return count;
 }
 
+static unsigned count_tags_in(App* app, const char* folder) {
+    uint16_t walked = 0;
+    return count_tags_walk(app, folder, &walked);
+}
+
 static void show_scan(App* app) {
     list_reset(app);
     list_header(app, "Scan Amiibos", 0, false);
     list_add(app, "Scan Amiibos", 0, false, MenuRead);
-    list_add(
-        app, "Scanned Amiibos", count_tags_in(app, APP_DATA_PATH("scanned")), true, MenuUnsaved);
+    list_add(app, "Scanned Amiibos", count_tags_in(app, AMIIBO_SCAN_PATH), true, MenuUnsaved);
     if(app->my_index != MenuRead && app->my_index != MenuUnsaved) app->my_index = MenuRead;
     list_select(app, app->my_index);
     app->current = ViewMy;
@@ -1061,40 +1553,91 @@ static void show_settings(App* app) {
     list_add(app, version, 0, false, MenuVersion);
     list_add(app, app->auto_uid ? "Auto UID: ON" : "Auto UID: OFF", 0, false, MenuAuto);
     list_add(app, app->keys_loaded ? "Keys: Loaded" : "Keys: Missing", 0, false, MenuKeys);
-    list_add(app, "Clean added tags", 0, false, MenuClean);
+    list_add(
+        app,
+        app->sort_series ? "Sort lists: By Series" : "Sort lists: Unsorted",
+        0,
+        false,
+        MenuSort);
+    list_add(app, click_volume_label(app->click_vol), 0, false, MenuClickVol);
+    list_add(app, "Delete Scanned Amiibos", 0, false, MenuDeleteScanned);
+    list_add(app, "Delete Favorites", 0, false, MenuDeleteFavorites);
     if(app->settings_index == 0) app->settings_index = MenuVersion;
     list_select(app, app->settings_index);
     app->current = ViewSettings;
     view_dispatcher_switch_to_view(app->dispatcher, ViewMenu);
 }
 
-static void erase_added_tags(App* app) {
-    storage_simply_remove_recursive(app->storage, APP_DATA_PATH("favorites"));
-    storage_simply_remove_recursive(app->storage, APP_DATA_PATH("scanned"));
-    storage_simply_remove_recursive(app->storage, APP_DATA_PATH("saved"));
-    storage_simply_remove_recursive(app->storage, APP_DATA_PATH("unsaved"));
-    storage_simply_mkdir(app->storage, APP_DATA_PATH("favorites"));
-    storage_simply_mkdir(app->storage, APP_DATA_PATH("scanned"));
+typedef enum {
+    CleanupScanned,
+    CleanupFavorites,
+} CleanupKind;
+
+static bool path_in_folder(const App* app, const char* folder) {
+    const char* path = furi_string_get_cstr(app->path);
+    size_t length = strlen(folder);
+    if(strncmp(path, folder, length) != 0) return false;
+    return path[length] == '/' || path[length] == '\0';
+}
+static void forget_if_deleted(App* app, bool scanned, bool favorites) {
+    bool drop = false;
+    if(scanned) {
+        drop = drop || path_in_folder(app, AMIIBO_SCAN_PATH);
+        drop = drop || path_in_folder(app, AMIIBO_EXT_DATA_DIR "/unsaved");
+    }
+    if(favorites) {
+        drop = drop || path_in_folder(app, AMIIBO_FAV_PATH);
+        drop = drop || path_in_folder(app, AMIIBO_EXT_DATA_DIR "/saved");
+    }
+    if(!drop) return;
     app->loaded = false;
     app->dirty = false;
     app->file_count = 0;
 }
 
+static void erase_folder(App* app, const char* folder) {
+    storage_simply_remove_recursive(app->storage, folder);
+    storage_simply_mkdir(app->storage, folder);
+}
+
+static void erase_scanned(App* app) {
+    erase_folder(app, AMIIBO_SCAN_PATH);
+    storage_simply_remove_recursive(app->storage, AMIIBO_EXT_DATA_DIR "/unsaved");
+    forget_if_deleted(app, true, false);
+}
+
+static void erase_favorites(App* app) {
+    erase_folder(app, AMIIBO_FAV_PATH);
+    storage_simply_remove_recursive(app->storage, AMIIBO_EXT_DATA_DIR "/saved");
+    forget_if_deleted(app, false, true);
+}
+
 typedef struct {
     uint8_t filled;
+    uint8_t kind;
 } CleanupModel;
 
 static void cleanup_draw(Canvas* canvas, void* context) {
     const CleanupModel* model = context;
+    const char* title = "Delete scans?";
+    const char* what = "Scanned Amiibos only.";
+    if(model->kind == CleanupFavorites) {
+        title = "Delete favorites?";
+        what = "Favorites only.";
+    }
     canvas_clear(canvas);
     canvas_set_font(canvas, FontPrimary);
-    canvas_draw_str_aligned(canvas, 64, 0, AlignCenter, AlignTop, "Erase added tags?");
+    canvas_draw_str_aligned(canvas, 64, 0, AlignCenter, AlignTop, title);
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str_aligned(canvas, 64, 18, AlignCenter, AlignTop, "Favorites and scans.");
-    canvas_draw_str_aligned(canvas, 64, 32, AlignCenter, AlignTop, "Database files stay.");
-    canvas_draw_str_aligned(canvas, 64, 44, AlignCenter, AlignTop, "Hold Up 2 seconds");
-    canvas_draw_frame(canvas, 8, 56, 112, 6);
-    if(model->filled > 0) canvas_draw_box(canvas, 8, 56, model->filled, 6);
+    canvas_draw_str_aligned(canvas, 64, 14, AlignCenter, AlignTop, what);
+    canvas_draw_str_aligned(canvas, 64, 26, AlignCenter, AlignTop, "Downloaded database");
+    canvas_draw_str_aligned(canvas, 64, 36, AlignCenter, AlignTop, "on the SD card stays.");
+    canvas_draw_str_aligned(canvas, 64, 46, AlignCenter, AlignTop, "Hold Up 2 seconds");
+    canvas_draw_frame(canvas, 8, 58, 112, 5);
+    if(model->filled > 0) {
+        uint8_t width = model->filled > 112 ? 112 : model->filled;
+        canvas_draw_box(canvas, 8, 58, width, 5);
+    }
 }
 
 static void cleanup_reset_bar(App* app) {
@@ -1138,21 +1681,32 @@ static void cleanup_hold_tick(App* app) {
     }
     bool changed = model->filled != filled;
     model->filled = filled;
+    uint8_t kind = model->kind;
     view_commit_model(app->cleanup_view, changed);
     if(!erase) return;
-    erase_added_tags(app);
-    app_alert(app, "Cleaned", "Favorites and scans\nare gone.\nDatabase files stay.");
+    const char* header = "Deleted";
+    const char* text = "Scanned Amiibos\nare gone.\nDownloaded database\nstays.";
+    if(kind == CleanupFavorites) {
+        erase_favorites(app);
+        text = "Favorites\nare gone.\nDownloaded database\nstays.";
+    } else {
+        erase_scanned(app);
+    }
+    app_alert(app, header, text);
     show_settings(app);
 }
 
-static void show_cleanup(App* app) {
+static void show_cleanup(App* app, CleanupKind kind) {
     app->cleanup_holding = false;
-    cleanup_reset_bar(app);
+    CleanupModel* model = view_get_model(app->cleanup_view);
+    model->kind = (uint8_t)kind;
+    model->filled = 0;
+    view_commit_model(app->cleanup_view, true);
     app->current = ViewCleanup;
     view_dispatcher_switch_to_view(app->dispatcher, ViewCleanup);
 }
 
-static bool assign_uid(App* app) {
+static bool make_new_uid(App* app) {
     if(!app->keys_loaded) {
         app_alert(app, "Key file needed", "Copy key_retail.bin\ninto the app folder.");
         return false;
@@ -1164,32 +1718,44 @@ static bool assign_uid(App* app) {
         make_uid(uid);
         if(memcmp(uid, current, sizeof(uid)) != 0) break;
     }
-    if(app->figure_read) {
-        app->figure_read = false;
-        app->policy = UidFollowSetting;
-    }
     AmiiboResult result = amiibo_set_uid(app->tag, &app->keys, uid);
     if(result != AmiiboOk) {
         app_alert(app, "Not signed", "The dump did not\nmatch the key file.");
         return false;
     }
+    return true;
+}
+
+static bool assign_uid(App* app) {
+    if(!make_new_uid(app)) return false;
+    if(app->figure_read) {
+        app->figure_read = false;
+        app->policy = UidFollowSetting;
+    }
     app->dirty = true;
     return true;
 }
 
-static void stop_emulate(App* app) {
+static void stop_listener(App* app, bool keep_live, bool mark_dirty) {
     if(!app->emulating) return;
     nfc_listener_stop(app->listener);
-    const MfUltralightData* live = nfc_listener_get_data(app->listener, NfcProtocolMfUltralight);
-    tag_from_pages(app, live);
-    nfc_device_set_data(app->device, NfcProtocolMfUltralight, live);
+    if(keep_live) {
+        const MfUltralightData* live =
+            nfc_listener_get_data(app->listener, NfcProtocolMfUltralight);
+        tag_from_pages(app, live);
+        nfc_device_set_data(app->device, NfcProtocolMfUltralight, live);
+    }
     nfc_listener_free(app->listener);
     app->listener = NULL;
     nfc_free(app->nfc);
     app->nfc = NULL;
     app->emulating = false;
-    app->dirty = true;
+    if(mark_dirty) app->dirty = true;
     notification_message(app->notifications, &sequence_blink_stop);
+}
+
+static void stop_emulate(App* app) {
+    stop_listener(app, true, true);
 }
 
 static bool start_emulate(App* app, bool renew) {
@@ -1312,10 +1878,10 @@ static bool save_dump(App* app) {
     return true;
 }
 
-static bool load_selected(App* app) {
+static bool load_selected_quiet(App* app, bool alert) {
     const char* path = furi_string_get_cstr(app->path);
     if(!ends_with_i(path, ".bin") && !ends_with_i(path, ".nfc")) {
-        app_alert(app, "Wrong file", "Choose a .bin\nor .nfc dump.");
+        if(alert) app_alert(app, "Wrong file", "Choose a .bin\nor .nfc dump.");
         return false;
     }
     App candidate = *app;
@@ -1323,7 +1889,8 @@ static bool load_selected(App* app) {
     bool ok = ends_with_i(path, ".bin") ? read_bin(&candidate, path) : read_nfc(&candidate, path);
     if(!ok) {
         nfc_device_free(candidate.device);
-        app_alert(app, "Cannot load", "Need NTAG215 NFC\nor 520/540/572\nbyte BIN dump.");
+        if(alert)
+            app_alert(app, "Cannot load", "Need NTAG215 NFC\nor 520/540/572\nbyte BIN dump.");
         return false;
     }
     nfc_device_free(app->device);
@@ -1338,6 +1905,10 @@ static bool load_selected(App* app) {
     return true;
 }
 
+static bool load_selected(App* app) {
+    return load_selected_quiet(app, true);
+}
+
 enum {
     EventReadOk = 200,
     EventReadFail = 201,
@@ -1347,6 +1918,9 @@ enum {
     EventTagPrev = 230,
     EventTagNext = 231,
     EventFavNoted = 232,
+    EventBlastStop = 233,
+    EventPlaylistStop = 234,
+    EventPlaylistNext = 235,
 };
 
 #define READ_WAIT_MS 5000
@@ -1432,25 +2006,395 @@ static void stop_read(App* app) {
     notification_message(app->notifications, &sequence_blink_stop);
 }
 
-static void app_tick(void* context) {
-    App* app = context;
-    if(app->current == ViewCleanup) cleanup_hold_tick(app);
-    if(app->current == ViewSplash &&
-       (int32_t)(furi_get_tick() - app->splash_started) >= (int32_t)furi_ms_to_ticks(2000)) {
-        show_menu(app);
+typedef struct {
+    uint8_t frame;
+} SplashModel;
+
+#define SPLASH_FRAME_MS 120
+#define SPLASH_HOLD_MS  2000
+
+#define BLAST_SEND_MS  1000
+#define BLAST_PAUSE_MS 2000
+
+static void blast_restore(App* app) {
+    memcpy(app->tag, app->blast_saved, AMIIBO_TAG_SIZE);
+    if(app->loaded) pages_from_tag(app);
+    app->dirty = false;
+}
+
+static void blast_show(App* app, bool on_air) {
+    uint8_t uid[7];
+    char uid_text[24];
+    amiibo_uid_from_tag(app->tag, uid);
+    format_uid_display(uid, uid_text, sizeof(uid_text));
+    FuriString* name = furi_string_alloc();
+    path_extract_filename(app->path, name, true);
+    furi_string_printf(
+        app->info,
+        on_air ? "\e#Blasting\n%s\n%s" : "\e#Blast pause\n%s\n%s",
+        furi_string_get_cstr(name),
+        uid_text);
+    furi_string_free(name);
+    widget_reset(app->widget);
+    widget_add_text_scroll_element(app->widget, 0, 0, 128, 48, furi_string_get_cstr(app->info));
+    widget_add_button_element(app->widget, GuiButtonTypeLeft, "Back", widget_callback, app);
+    app->current = ViewEmulate;
+    view_dispatcher_switch_to_view(app->dispatcher, ViewTag);
+    if(on_air) notification_message(app->notifications, &sequence_blink_start_magenta);
+}
+
+static bool blast_go_on_air(App* app) {
+    if(!make_new_uid(app)) return false;
+    pages_from_tag(app);
+    amiibo_transmit_click(app);
+    app->nfc = nfc_alloc();
+    const MfUltralightData* data = nfc_device_get_data(app->device, NfcProtocolMfUltralight);
+    app->listener = nfc_listener_alloc(app->nfc, NfcProtocolMfUltralight, data);
+    nfc_listener_start(app->listener, NULL, NULL);
+    app->emulating = true;
+    app->blast_on_air = true;
+    app->blast_phase_started = furi_get_tick();
+    blast_show(app, true);
+    return true;
+}
+
+static void blast_pause(App* app) {
+    stop_listener(app, false, false);
+    app->blast_on_air = false;
+    app->blast_phase_started = furi_get_tick();
+    blast_show(app, false);
+}
+
+static void blast_stop(App* app) {
+    if(!app->blasting) return;
+    app->blasting = false;
+    app->blast_on_air = false;
+    if(app->emulating) stop_listener(app, false, false);
+    blast_restore(app);
+    show_tag(app);
+}
+
+static void blast_start(App* app) {
+    if(!app->loaded) {
+        app_alert(app, "No dump", "Open an Amiibo\nfirst.");
+        return;
+    }
+    memcpy(app->blast_saved, app->tag, AMIIBO_TAG_SIZE);
+    app->blasting = true;
+    if(!blast_go_on_air(app)) {
+        app->blasting = false;
+        blast_restore(app);
+        show_tag(app);
     }
 }
 
-static void splash_draw(Canvas* canvas, void* context) {
-    UNUSED(context);
+static void blast_tick(App* app) {
+    if(!app->blasting) return;
+    uint32_t phase_ms = app->blast_on_air ? BLAST_SEND_MS : BLAST_PAUSE_MS;
+    if((furi_get_tick() - app->blast_phase_started) < furi_ms_to_ticks(phase_ms)) return;
+    if(app->blast_on_air) {
+        blast_pause(app);
+        return;
+    }
+    if(!blast_go_on_air(app)) {
+        app->blasting = false;
+        blast_restore(app);
+        show_tag(app);
+    }
+}
+
+static bool playlist_dir_exists(Storage* storage, const char* path) {
+    FileInfo info;
+    return storage_common_stat(storage, path, &info) == FSE_OK && (info.flags & FSF_DIRECTORY);
+}
+
+/* Pick the Full Set root the same way Database browsing expects: under db/,
+ * optionally one nested folder (e.g. Amiibo Full Set) that contains Smash. */
+static void playlist_pick_root(App* app, FuriString* root) {
+    const char* base = AMIIBO_DB_PATH; /* same absolute root Database uses */
+    FuriString* probe = furi_string_alloc();
+    furi_string_printf(probe, "%s/Super Smash Bros Amiibo", base);
+    if(playlist_dir_exists(app->storage, furi_string_get_cstr(probe))) {
+        furi_string_set(root, base);
+        furi_string_free(probe);
+        return;
+    }
+    furi_string_printf(probe, "%s/Amiibo Full Set/Super Smash Bros Amiibo", base);
+    if(playlist_dir_exists(app->storage, furi_string_get_cstr(probe))) {
+        furi_string_printf(root, "%s/Amiibo Full Set", base);
+        furi_string_free(probe);
+        return;
+    }
+    /* One-level scan: db/<folder>/Super Smash Bros Amiibo */
+    File* dir = storage_file_alloc(app->storage);
+    if(storage_dir_open(dir, base)) {
+        FileInfo info;
+        char name[128];
+        while(storage_dir_read(dir, &info, name, (uint16_t)sizeof(name))) {
+            if(!(info.flags & FSF_DIRECTORY) || name[0] == '\0' || name[0] == '.') continue;
+            furi_string_printf(probe, "%s/%s/Super Smash Bros Amiibo", base, name);
+            if(playlist_dir_exists(app->storage, furi_string_get_cstr(probe))) {
+                furi_string_printf(root, "%s/%s", base, name);
+                storage_dir_close(dir);
+                storage_file_free(dir);
+                furi_string_free(probe);
+                return;
+            }
+        }
+        storage_dir_close(dir);
+    }
+    storage_file_free(dir);
+    furi_string_free(probe);
+    /* Fall back to the Database browser root even if empty. */
+    furi_string_set(root, AMIIBO_DB_PATH);
+}
+
+static bool playlist_try_rel(App* app, const char* root, const char* rel, FuriString* out) {
+    if(!rel) return false;
+    furi_string_printf(out, "%s/%s", root, rel);
+    return storage_file_exists(app->storage, furi_string_get_cstr(out));
+}
+
+static bool playlist_resolve_into(App* app, uint8_t index, const char* root, FuriString* out) {
+    if(index >= MK8_PLAYLIST_COUNT) return false;
+    const PlaylistEntry* entry = &MK8_PLAYLIST[index];
+    if(playlist_try_rel(app, root, entry->rel_path, out)) return true;
+    if(playlist_try_rel(app, root, entry->alt_path, out)) return true;
+    /* AmiiboDB-style Smash Rosalina (underscore) if & / Super Mario miss. */
+    if(entry->costume && strcmp(entry->costume, "Rosalina") == 0) {
+        if(playlist_try_rel(app, root, "Super Smash Bros Amiibo/Rosalina _ Luma.bin", out)) {
+            return true;
+        }
+    }
+    /* Splatoon costume: other Full Set / AmiiboDB names if primary+alt miss. */
+    if(entry->costume && strcmp(entry->costume, "Splatoon") == 0) {
+        static const char* const splatoon_alts[] = {
+            "Super Smash Bros Amiibo/Inkling Girl.bin",
+            "Splatoon Amiibo/Inkling Girl (Lime Green).bin",
+            "Splatoon Amiibo/Inkling Girl (Neon Pink).bin",
+            "Splatoon Amiibo/Callie.bin",
+            "Splatoon Amiibo/Marie.bin",
+            "Splatoon Amiibo/Inkling Boy.bin",
+            "Splatoon Amiibo/Inkling Squid.bin",
+        };
+        for(size_t i = 0; i < COUNT_OF(splatoon_alts); i++) {
+            if(playlist_try_rel(app, root, splatoon_alts[i], out)) return true;
+        }
+    }
+    return false;
+}
+
+static void playlist_paths_free(App* app) {
+    for(uint8_t i = 0; i < MK8_PLAYLIST_MAX; i++) {
+        if(app->playlist_paths[i]) {
+            furi_string_free(app->playlist_paths[i]);
+            app->playlist_paths[i] = NULL;
+        }
+    }
+    if(app->playlist_root) {
+        furi_string_free(app->playlist_root);
+        app->playlist_root = NULL;
+    }
+    app->playlist_found = 0;
+}
+
+/* Resolve all slots on the GUI thread using the Database db root. */
+static uint8_t playlist_prepare_paths(App* app) {
+    playlist_paths_free(app);
+    app->playlist_root = furi_string_alloc();
+    playlist_pick_root(app, app->playlist_root);
+    const char* root = furi_string_get_cstr(app->playlist_root);
+    uint8_t found = 0;
+    FuriString* path = furi_string_alloc();
+    for(uint8_t i = 0; i < MK8_PLAYLIST_COUNT; i++) {
+        if(playlist_resolve_into(app, i, root, path)) {
+            app->playlist_paths[i] = furi_string_alloc_set(path);
+            found++;
+        } else {
+            app->playlist_paths[i] = NULL;
+        }
+    }
+    furi_string_free(path);
+    app->playlist_found = found;
+    return found;
+}
+
+static void playlist_show(App* app, const char* status) {
+    const PlaylistEntry* entry = &MK8_PLAYLIST[app->playlist_index];
+    furi_string_printf(
+        app->info,
+        "\e#Playlist\n%u/%u %s\n%s",
+        (unsigned)(app->playlist_index + 1),
+        (unsigned)MK8_PLAYLIST_COUNT,
+        entry->costume,
+        status);
+    widget_reset(app->widget);
+    widget_add_text_scroll_element(app->widget, 0, 0, 128, 48, furi_string_get_cstr(app->info));
+    widget_add_button_element(app->widget, GuiButtonTypeLeft, "Back", widget_callback, app);
+    widget_add_button_element(app->widget, GuiButtonTypeCenter, "Next", widget_callback, app);
+    app->current = ViewEmulate;
+    view_dispatcher_switch_to_view(app->dispatcher, ViewTag);
+    if(app->playlist_on_air) {
+        notification_message(app->notifications, &sequence_blink_start_magenta);
+    } else {
+        notification_message(app->notifications, &sequence_blink_stop);
+    }
+}
+
+static void playlist_cleanup_nfc(App* app) {
+    if(app->emulating) stop_listener(app, false, false);
+    app->playlist_on_air = false;
+    notification_message(app->notifications, &sequence_blink_stop);
+}
+
+static void playlist_finish_ui(App* app);
+static bool playlist_go_on_air(App* app);
+
+/* Load exactly playlist_index — never walk past a missing slot.
+ * Missing/bad dumps show "Missing dump" and wait for Next so numbers stay 1..21. */
+static bool playlist_go_on_air(App* app) {
+    if(!app->playlist_running) return false;
+    if(app->playlist_index >= MK8_PLAYLIST_COUNT) return false;
+
+    bool loaded = false;
+    if(app->playlist_paths[app->playlist_index]) {
+        furi_string_set(app->path, app->playlist_paths[app->playlist_index]);
+        loaded = load_selected_quiet(app, false);
+    }
+
+    if(!loaded) {
+        app->loaded = false;
+        app->playlist_on_air = false;
+        playlist_show(app, "Missing dump");
+        return true;
+    }
+
+    app->policy = UidForceOff;
+    app->figure_read = true;
+    pages_from_tag(app);
+    /* No transmit click on playlist — user paces with Next. */
+    app->nfc = nfc_alloc();
+    const MfUltralightData* data = nfc_device_get_data(app->device, NfcProtocolMfUltralight);
+    app->listener = nfc_listener_alloc(app->nfc, NfcProtocolMfUltralight, data);
+    nfc_listener_start(app->listener, NULL, NULL);
+    app->emulating = true;
+    app->playlist_on_air = true;
+    playlist_show(app, "On air");
+    return true;
+}
+
+static void playlist_stop(App* app) {
+    if(!app->playlist_running) return;
+    app->playlist_running = false;
+    playlist_cleanup_nfc(app);
+    playlist_paths_free(app);
+    app->loaded = false;
+    show_playlist_list(app);
+}
+
+static void playlist_finish_ui(App* app) {
+    app->playlist_running = false;
+    playlist_cleanup_nfc(app);
+    playlist_paths_free(app);
+    app->loaded = false;
+    app_alert(app, "Playlist done", "MK8 playlist finished.");
+    show_playlist_list(app);
+}
+
+/* Center / Next: leave current dump and transmit the next one.
+ * Debounce: widget Center + InputKeyOk pubsub both fire on one press.
+ * Sequence: indices 0..20 (UI 1..21), then Next finishes — never skips a slot. */
+#define PLAYLIST_ADVANCE_DEBOUNCE_MS 400
+
+static void playlist_advance(App* app) {
+    if(!app->playlist_running) return;
+    uint32_t now = furi_get_tick();
+    if((now - app->playlist_last_advance) < furi_ms_to_ticks(PLAYLIST_ADVANCE_DEBOUNCE_MS)) {
+        return;
+    }
+    app->playlist_last_advance = now;
+    playlist_cleanup_nfc(app);
+    if(app->playlist_index >= MK8_PLAYLIST_COUNT - 1) {
+        playlist_finish_ui(app);
+        return;
+    }
+    app->playlist_index++;
+    if(!playlist_go_on_air(app)) playlist_finish_ui(app);
+}
+
+static void playlist_start(App* app) {
+    uint8_t found = playlist_prepare_paths(app);
+    if(found == 0) {
+        app_alert(
+            app, "No dumps found", "Need Smash/Mario\nfolders in\napps_data/\namiibo_emulator/db");
+        playlist_paths_free(app);
+        show_playlist_list(app);
+        return;
+    }
+
+    app->playlist_index = 0;
+    app->playlist_on_air = false;
+    app->playlist_running = true;
+    app->playlist_last_advance = 0;
+    if(!playlist_go_on_air(app)) {
+        app_alert(app, "No dumps found", "Could not load\nany playlist dump.");
+        playlist_finish_ui(app);
+    }
+}
+
+static bool playlist_confirm_start(App* app) {
+    DialogMessage* message = dialog_message_alloc();
+    /* Preset name as header; generic body (no game-specific copy). */
+    dialog_message_set_header(message, "MK8 - All Mii Costumes", 64, 0, AlignCenter, AlignTop);
+    dialog_message_set_text(message, PLAYLIST_CONFIRM_DESC, 64, 20, AlignCenter, AlignTop);
+    dialog_message_set_buttons(message, NULL, "OK", NULL);
+    DialogMessageButton result = dialog_message_show(app->dialogs, message);
+    dialog_message_free(message);
+    return result == DialogMessageButtonCenter;
+}
+
+static void show_playlist_list(App* app) {
+    list_reset(app);
+    list_header(app, "Amiibo Playlist", 0, false);
+    list_add(app, "MK8 - All Mii Costumes", (unsigned)MK8_PLAYLIST_COUNT, true, MenuPlaylistMk8);
+    if(app->playlist_list_index != MenuPlaylistMk8) app->playlist_list_index = MenuPlaylistMk8;
+    list_select(app, app->playlist_list_index);
+    app->current = ViewPlaylist;
+    view_dispatcher_switch_to_view(app->dispatcher, ViewMenu);
+}
+
+static void app_tick(void* context) {
+    App* app = context;
+    if(app->current == ViewCleanup) cleanup_hold_tick(app);
+    if(app->blasting) blast_tick(app);
+    if(app->current != ViewSplash) return;
+    uint32_t frame_ticks = furi_ms_to_ticks(SPLASH_FRAME_MS);
+    uint32_t elapsed = furi_get_tick() - app->splash_started;
+    uint32_t done = frame_ticks * SPLASH_FRAME_COUNT + furi_ms_to_ticks(SPLASH_HOLD_MS);
+    if(elapsed >= done) {
+        show_menu(app);
+        return;
+    }
+    uint32_t frame = elapsed / frame_ticks;
+    if(frame >= SPLASH_FRAME_COUNT) frame = SPLASH_FRAME_COUNT - 1;
+    SplashModel* model = view_get_model(app->splash_view);
+    bool changed = model->frame != (uint8_t)frame;
+    model->frame = (uint8_t)frame;
+    view_commit_model(app->splash_view, changed);
+}
+
+static void splash_draw(Canvas* canvas, void* model) {
+    const SplashModel* splash = model;
+    uint8_t frame = splash->frame;
+    if(frame >= SPLASH_FRAME_COUNT) frame = SPLASH_FRAME_COUNT - 1;
     canvas_clear(canvas);
-    canvas_draw_xbm(
-        canvas,
-        (128 - SPLASH_WIDTH) / 2,
-        (64 - SPLASH_HEIGHT) / 2,
-        SPLASH_WIDTH,
-        SPLASH_HEIGHT,
-        splash_bits);
+    canvas_draw_xbm(canvas, 0, 0, SPLASH_WIDTH, SPLASH_HEIGHT, splash_frames[frame]);
+    /* Version badge: small, bottom-right, over every splash frame (incl. hold). */
+    char ver[12];
+    snprintf(ver, sizeof(ver), "v%s", APP_VERSION);
+    canvas_set_font(canvas, FontSecondary);
+    canvas_set_color(canvas, ColorBlack);
+    canvas_draw_str_aligned(canvas, 126, 62, AlignRight, AlignBottom, ver);
 }
 
 static bool splash_input(InputEvent* event, void* context) {
@@ -1510,41 +2454,224 @@ static void finish_read(App* app, bool ok) {
     show_scan(app);
 }
 
+static int hex_nibble(char c) {
+    if(c >= '0' && c <= '9') return c - '0';
+    if(c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if(c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* Third byte on a Flipper "Page 22:" line. That byte is the figure-id series. */
+static bool third_page_byte(const char* text, const char* end, uint8_t* out) {
+    int hi = -1;
+    int got = 0;
+    for(; text < end && *text != '\n' && *text != '\r'; text++) {
+        int nibble = hex_nibble(*text);
+        if(nibble < 0) {
+            if(hi >= 0) return false;
+            continue;
+        }
+        if(hi < 0) {
+            hi = nibble;
+        } else {
+            uint8_t byte = (uint8_t)((hi << 4) | nibble);
+            hi = -1;
+            if(got == 2) {
+                *out = byte;
+                return true;
+            }
+            got++;
+        }
+    }
+    return false;
+}
+
+static bool series_from_bin(Storage* storage, const char* path, uint8_t* series) {
+    File* file = storage_file_alloc(storage);
+    bool ok = false;
+    if(storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        uint8_t id[8];
+        if(storage_file_seek(file, 0x54, true) &&
+           storage_file_read(file, id, sizeof(id)) == sizeof(id)) {
+            *series = id[6];
+            ok = true;
+        }
+        storage_file_close(file);
+    }
+    storage_file_free(file);
+
+    return ok;
+}
+
+static bool series_from_nfc(Storage* storage, const char* path, uint8_t* series) {
+    File* file = storage_file_alloc(storage);
+    bool ok = false;
+    if(storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        char* buf = malloc(8192);
+        if(buf) {
+            size_t n = storage_file_read(file, buf, 8192);
+            static const char mark[] = "Page 22:";
+            for(size_t i = 0; i + sizeof(mark) - 1 < n; i++) {
+                if(memcmp(buf + i, mark, sizeof(mark) - 1) == 0) {
+                    ok = third_page_byte(buf + i + sizeof(mark) - 1, buf + n, series);
+                    break;
+                }
+            }
+            free(buf);
+        }
+        storage_file_close(file);
+    }
+    storage_file_free(file);
+    return ok;
+}
+
+static bool file_series(Storage* storage, const char* path, uint8_t* series) {
+    if(ends_with_i(path, ".bin")) return series_from_bin(storage, path, series);
+    if(ends_with_i(path, ".nfc")) return series_from_nfc(storage, path, series);
+    return false;
+}
+
+static void add_file_rows(App* app) {
+    if(app->file_count == 0) {
+        list_add(app, "None yet", 0, false, MenuEmpty);
+        return;
+    }
+    for(uint8_t i = 0; i < app->file_count; i++) {
+        FuriString* label = furi_string_alloc();
+        path_extract_filename(app->files[i], label, true);
+        list_add(app, furi_string_get_cstr(label), 0, false, MenuFileBase + i);
+        furi_string_free(label);
+    }
+}
+static void show_cut_notice(App* app, unsigned shown);
+
 static void show_file_list(App* app, bool saved) {
-    const char* folder = saved ? APP_DATA_PATH("favorites") : APP_DATA_PATH("scanned");
+    if(!app->sort_series) app->in_series = false;
+    app->list_cut = false;
+    const char* folder = saved ? AMIIBO_FAV_PATH : AMIIBO_SCAN_PATH;
     app->file_count = 0;
+    uint16_t counts[256];
+    memset(counts, 0, sizeof(counts));
+    uint16_t other = 0;
+    uint16_t total = 0;
+
     File* dir = storage_file_alloc(app->storage);
     if(storage_dir_open(dir, folder)) {
         FileInfo info;
         char name[128];
-        while(app->file_count < FILE_MAX &&
-              storage_dir_read(dir, &info, name, (uint16_t)sizeof(name))) {
+        FuriString* path = furi_string_alloc();
+        while(storage_dir_read(dir, &info, name, (uint16_t)sizeof(name))) {
             if(info.flags & FSF_DIRECTORY) continue;
             if(!ends_with_i(name, ".bin") && !ends_with_i(name, ".nfc")) continue;
-            furi_string_printf(app->files[app->file_count], "%s/%s", folder, name);
-            app->file_count++;
+            furi_string_printf(path, "%s/%s", folder, name);
+            if(!dump_ok(app->storage, furi_string_get_cstr(path), name, &info)) continue;
+            if(!app->sort_series) {
+                if(app->file_count < FILE_MAX) {
+                    furi_string_set(app->files[app->file_count], path);
+                    app->file_count++;
+                } else {
+                    app->list_cut = true;
+                    break;
+                }
+                continue;
+            }
+            total++;
+            uint8_t series = 0;
+            bool known = file_series(app->storage, furi_string_get_cstr(path), &series) &&
+                         amiibo_series_name(series) != NULL;
+            if(known)
+                counts[series]++;
+            else
+                other++;
+            if(app->in_series) {
+                bool take = app->in_other ? !known : (known && series == app->open_series);
+                if(take) {
+                    if(app->file_count < FILE_MAX) {
+                        furi_string_set(app->files[app->file_count], path);
+                        app->file_count++;
+                    } else {
+                        app->list_cut = true;
+                    }
+                }
+            }
         }
+        furi_string_free(path);
         storage_dir_close(dir);
     }
     storage_file_free(dir);
 
     list_reset(app);
-    list_header(app, saved ? "Favorites" : "Scanned Amiibos", count_tags_in(app, folder), true);
-    if(app->file_count == 0) {
-        list_add(app, "None yet", 0, false, MenuEmpty);
-    } else {
-        for(uint8_t i = 0; i < app->file_count; i++) {
-            FuriString* label = furi_string_alloc();
-            path_extract_filename(app->files[i], label, true);
-            list_add(app, furi_string_get_cstr(label), 0, false, MenuFileBase + i);
-            furi_string_free(label);
+    if(app->sort_series && !app->in_series) {
+        const char* root_title = "Scanned Amiibos";
+        if(saved && app->blast_list)
+            root_title = "Amiibo Blast";
+        else if(saved)
+            root_title = "Favorites";
+        list_header(app, root_title, total, true);
+        app->series_shown = 0;
+        for(size_t i = 0; i < amiibo_series_count() && app->series_shown < 32; i++) {
+            uint8_t id = 0;
+            const char* label = amiibo_series_at(i, &id);
+            if(!label || counts[id] == 0) continue;
+            FuriString* row = furi_string_alloc_printf("%s/", label);
+            app->series_ids[app->series_shown] = id;
+            app->series_other[app->series_shown] = 0;
+            list_add(
+                app, furi_string_get_cstr(row), counts[id], true, MenuFileBase + app->series_shown);
+            furi_string_free(row);
+            app->series_shown++;
         }
+        if(other > 0 && app->series_shown < 32) {
+            app->series_ids[app->series_shown] = 0;
+            app->series_other[app->series_shown] = 1;
+            list_add(app, "Other/", other, true, MenuFileBase + app->series_shown);
+            app->series_shown++;
+        }
+        if(app->series_shown == 0) {
+            list_add(app, "None yet", 0, false, MenuEmpty);
+            list_select(app, MenuEmpty);
+        } else {
+            list_select(app, app->series_index);
+        }
+    } else if(app->sort_series) {
+        const char* title = "Other";
+        uint16_t header_count = other;
+        if(!app->in_other) {
+            const char* name = amiibo_series_name(app->open_series);
+            if(name) title = name;
+            header_count = counts[app->open_series];
+        }
+        list_header(app, title, header_count, true);
+        add_file_rows(app);
+        uint32_t selected = app->unsaved_index;
+        if(saved && app->blast_list)
+            selected = app->blast_index;
+        else if(saved)
+            selected = app->saved_index;
+        if(app->file_count == 0) selected = MenuEmpty;
+        list_select(app, selected);
+    } else {
+        const char* root_title = "Scanned Amiibos";
+        if(saved && app->blast_list)
+            root_title = "Amiibo Blast";
+        else if(saved)
+            root_title = "Favorites";
+        list_header(app, root_title, count_tags_in(app, folder), true);
+        add_file_rows(app);
+        uint32_t selected = app->unsaved_index;
+        if(saved && app->blast_list)
+            selected = app->blast_index;
+        else if(saved)
+            selected = app->saved_index;
+        if(app->file_count == 0) selected = MenuEmpty;
+        list_select(app, selected);
     }
-    uint32_t selected = saved ? app->saved_index : app->unsaved_index;
-    if(app->file_count == 0) selected = MenuEmpty;
-    list_select(app, selected);
-    app->current = saved ? ViewSaved : ViewUnsaved;
+    if(saved && app->blast_list)
+        app->current = ViewBlast;
+    else
+        app->current = saved ? ViewSaved : ViewUnsaved;
     view_dispatcher_switch_to_view(app->dispatcher, ViewMenu);
+    if(app->list_cut) show_cut_notice(app, FILE_MAX);
 }
 
 static bool load_listed_file(App* app, uint8_t index, bool saved) {
@@ -1555,20 +2682,50 @@ static bool load_listed_file(App* app, uint8_t index, bool saved) {
     if(!loaded) furi_string_set(app->path, previous);
     furi_string_free(previous);
     if(!loaded) return false;
-    app->origin = saved ? OriginSaved : OriginUnsaved;
     app->policy = UidForceOff;
     app->figure_read = true;
-    app->browse = saved ? BrowseSaved : BrowseUnsaved;
-    if(saved)
+    if(saved && app->blast_list) {
+        app->origin = OriginBlast;
+        app->browse = BrowseBlast;
+        app->blast_index = MenuFileBase + index;
+    } else if(saved) {
+        app->origin = OriginSaved;
+        app->browse = BrowseSaved;
         app->saved_index = MenuFileBase + index;
-    else
+    } else {
+        app->origin = OriginUnsaved;
+        app->browse = BrowseUnsaved;
         app->unsaved_index = MenuFileBase + index;
+    }
     show_tag(app);
     return true;
 }
 
+static void open_series_row(App* app, uint8_t index) {
+    bool saved = app->current == ViewSaved || app->current == ViewBlast;
+    if(index >= app->series_shown) {
+        show_file_list(app, saved);
+        return;
+    }
+    app->series_index = MenuFileBase + index;
+    app->in_series = true;
+    app->in_other = app->series_other[index] != 0;
+    app->open_series = app->series_ids[index];
+    if(saved && app->blast_list)
+        app->blast_index = MenuFileBase;
+    else if(saved)
+        app->saved_index = MenuFileBase;
+    else
+        app->unsaved_index = MenuFileBase;
+    show_file_list(app, saved);
+}
+
 static void open_listed(App* app, uint8_t index) {
-    bool saved = app->current == ViewSaved;
+    bool saved = app->current == ViewSaved || app->current == ViewBlast;
+    if(app->sort_series && !app->in_series) {
+        open_series_row(app, index);
+        return;
+    }
     if(!load_listed_file(app, index, saved)) show_file_list(app, saved);
 }
 
@@ -1599,7 +2756,7 @@ static bool copy_to_favorites(App* app) {
     FuriString* name = furi_string_alloc();
     FuriString* dest = furi_string_alloc();
     path_extract_filename(app->path, name, false);
-    furi_string_printf(dest, "%s/%s", APP_DATA_PATH("favorites"), furi_string_get_cstr(name));
+    furi_string_printf(dest, "%s/%s", AMIIBO_FAV_PATH, furi_string_get_cstr(name));
     bool ok = write_dump_at(app, furi_string_get_cstr(dest));
     furi_string_free(name);
     furi_string_free(dest);
@@ -1623,7 +2780,24 @@ static void fav_notice_done(void* context) {
     view_dispatcher_send_custom_event(app->dispatcher, EventFavNoted);
 }
 
+static void show_cut_notice(App* app, unsigned shown) {
+    char line[24];
+    snprintf(line, sizeof(line), "First %u shown", shown);
+    app->notice_return = app->current;
+    app->cut_notice = true;
+    popup_reset(app->popup);
+    popup_set_callback(app->popup, fav_notice_done);
+    popup_set_context(app->popup, app);
+    popup_set_header(app->popup, "List shortened", 64, 16, AlignCenter, AlignCenter);
+    popup_set_text(app->popup, line, 64, 36, AlignCenter, AlignCenter);
+    popup_set_timeout(app->popup, 1500);
+    popup_enable_timeout(app->popup);
+    app->current = ViewNotice;
+    view_dispatcher_switch_to_view(app->dispatcher, ViewNotice);
+}
+
 static void show_fav_notice(App* app) {
+    app->cut_notice = false;
     popup_reset(app->popup);
     popup_set_callback(app->popup, fav_notice_done);
     popup_set_context(app->popup, app);
@@ -1693,15 +2867,23 @@ static void carousel_open(App* app) {
     MenuModel* model = view_get_model(app->menu_view);
     uint8_t index = model->index % MENU_ICON_COUNT;
     view_commit_model(app->menu_view, false);
-    if(index == 0) {
+    if(index == CarouselDatabase) {
         show_database(app);
-    } else if(index == 1) {
+    } else if(index == CarouselFavorites) {
+        app->blast_list = false;
+        app->in_series = false;
         show_file_list(app, true);
-    } else if(index == 2) {
+    } else if(index == CarouselScan) {
         show_scan(app);
-    } else if(index == 3) {
+    } else if(index == CarouselBlast) {
+        app->blast_list = true;
+        app->in_series = false;
+        show_file_list(app, true);
+    } else if(index == CarouselPlaylist) {
+        show_playlist_list(app);
+    } else if(index == CarouselSettings) {
         show_settings(app);
-    } else if(index == 4) {
+    } else if(index == CarouselHelp) {
         app->current = ViewHelp;
         view_dispatcher_switch_to_view(app->dispatcher, ViewHelp);
     } else {
@@ -1710,12 +2892,14 @@ static void carousel_open(App* app) {
 }
 
 static int section_of(App* app) {
-    if(app->current == ViewDatabase) return 0;
-    if(app->current == ViewSaved) return 1;
-    if(app->current == ViewMy) return 2;
-    if(app->current == ViewSettings) return 3;
-    if(app->current == ViewHelp) return 4;
-    if(app->current == ViewAbout) return 5;
+    if(app->current == ViewDatabase) return CarouselDatabase;
+    if(app->current == ViewSaved) return CarouselFavorites;
+    if(app->current == ViewMy) return CarouselScan;
+    if(app->current == ViewBlast) return CarouselBlast;
+    if(app->current == ViewPlaylist) return CarouselPlaylist;
+    if(app->current == ViewSettings) return CarouselSettings;
+    if(app->current == ViewHelp) return CarouselHelp;
+    if(app->current == ViewAbout) return CarouselAbout;
     return -1;
 }
 
@@ -1734,6 +2918,20 @@ static void show_section(App* app, int index) {
 static void section_key(const void* message, void* context) {
     const InputEvent* event = message;
     App* app = context;
+    /* Playlist Next is handled only by the Center widget button (Short).
+     * Do not also map InputKeyOk here — that double-fires with the widget
+     * and skips every other dump. Back still aborts via this pubsub. */
+    if(app->playlist_running && event->type == InputTypeShort) {
+        if(event->key == InputKeyBack) {
+            view_dispatcher_send_custom_event(app->dispatcher, EventPlaylistStop);
+        }
+        return;
+    }
+    /* Blast: physical Back aborts (chrome shows left Back). */
+    if(app->blasting && event->type == InputTypeShort && event->key == InputKeyBack) {
+        view_dispatcher_send_custom_event(app->dispatcher, EventBlastStop);
+        return;
+    }
     if(event->type != InputTypeShort && event->type != InputTypeRepeat) return;
     if(event->key == InputKeyLeft || event->key == InputKeyRight) {
         if(event->type != InputTypeShort) return;
@@ -1873,16 +3071,17 @@ static void db_sort(App* app) {
 }
 
 static bool db_is_root(const App* app) {
-    return furi_string_cmp_str(app->db_path, APP_DATA_PATH("db")) == 0;
+    return furi_string_cmp_str(app->db_path, AMIIBO_DB_PATH) == 0;
 }
 
 static void db_load(App* app) {
     db_clear(app);
+    app->list_cut = false;
     File* dir = storage_file_alloc(app->storage);
     bool opened = storage_dir_open(dir, furi_string_get_cstr(app->db_path));
     if(!opened && !db_is_root(app)) {
         storage_file_free(dir);
-        furi_string_set(app->db_path, APP_DATA_PATH("db"));
+        furi_string_set(app->db_path, AMIIBO_DB_PATH);
         app->db_depth = 0;
         db_load(app);
         return;
@@ -1891,10 +3090,21 @@ static void db_load(App* app) {
         FileInfo info;
         char name[128];
         while(storage_dir_read(dir, &info, name, (uint16_t)sizeof(name))) {
+            db_busy_pulse(app);
             if(name[0] == '\0' || name[0] == '.') continue;
             bool is_dir = (info.flags & FSF_DIRECTORY) != 0;
-            if(!is_dir && !ends_with_i(name, ".bin") && !ends_with_i(name, ".nfc")) continue;
-            if(!db_push(app, name, is_dir)) break;
+            if(!is_dir) {
+                if(!ends_with_i(name, ".bin") && !ends_with_i(name, ".nfc")) continue;
+                FuriString* path =
+                    furi_string_alloc_printf("%s/%s", furi_string_get_cstr(app->db_path), name);
+                bool ok = dump_ok(app->storage, furi_string_get_cstr(path), name, &info);
+                furi_string_free(path);
+                if(!ok) continue;
+            }
+            if(app->db_count >= DIR_LIST_MAX || !db_push(app, name, is_dir)) {
+                app->list_cut = true;
+                break;
+            }
         }
         storage_dir_close(dir);
     }
@@ -1903,6 +3113,9 @@ static void db_load(App* app) {
 }
 
 static void show_database(App* app) {
+    /* Long SD walks can take seconds on a full set. Show the system hourglass
+     * once work runs past DB_BUSY_SHOW_MS (v1.2 PR #5 behavior). */
+    db_busy_begin(app);
     db_load(app);
     FuriString* title = furi_string_alloc();
     if(db_is_root(app)) {
@@ -1919,6 +3132,7 @@ static void show_database(App* app) {
     } else {
         if(app->db_index >= app->db_count) app->db_index = 0;
         for(uint16_t i = 0; i < app->db_count; i++) {
+            db_busy_pulse(app);
             FuriString* label = furi_string_alloc_set(app->db_names[i]);
             unsigned row_count = 0;
             bool folder = app->db_is_dir[i] != 0;
@@ -1939,8 +3153,10 @@ static void show_database(App* app) {
         }
     }
     list_select(app, app->db_count == 0 ? MenuEmpty : MenuFileBase + app->db_index);
+    db_busy_end(app);
     app->current = ViewDatabase;
     view_dispatcher_switch_to_view(app->dispatcher, ViewMenu);
+    if(app->list_cut) show_cut_notice(app, DIR_LIST_MAX);
 }
 
 static void db_up(App* app) {
@@ -2038,8 +3254,11 @@ static void step_tag(App* app, int dir) {
             }
         }
     } else if(app->file_count > 1) {
-        bool saved = app->browse == BrowseSaved;
-        uint32_t selected = saved ? app->saved_index : app->unsaved_index;
+        bool blast = app->browse == BrowseBlast;
+        bool saved = blast || app->browse == BrowseSaved;
+        uint32_t selected = blast ? app->blast_index :
+                            saved ? app->saved_index :
+                                    app->unsaved_index;
         int pos = 0;
         if(selected >= MenuFileBase && selected < MenuFileBase + (uint32_t)app->file_count) {
             pos = (int)(selected - MenuFileBase);
@@ -2053,14 +3272,21 @@ static void step_tag(App* app, int dir) {
             furi_string_set(app->path, app->files[next]);
             ok = load_selected(app);
             if(ok) {
-                app->origin = saved ? OriginSaved : OriginUnsaved;
                 app->policy = UidForceOff;
                 app->figure_read = true;
-                app->browse = saved ? BrowseSaved : BrowseUnsaved;
-                if(saved)
+                if(blast) {
+                    app->origin = OriginBlast;
+                    app->browse = BrowseBlast;
+                    app->blast_index = MenuFileBase + (uint32_t)next;
+                } else if(saved) {
+                    app->origin = OriginSaved;
+                    app->browse = BrowseSaved;
                     app->saved_index = MenuFileBase + (uint32_t)next;
-                else
+                } else {
+                    app->origin = OriginUnsaved;
+                    app->browse = BrowseUnsaved;
                     app->unsaved_index = MenuFileBase + (uint32_t)next;
+                }
                 show_tag(app);
             }
         }
@@ -2084,6 +3310,10 @@ static void submenu_callback(void* context, uint32_t index) {
         app->my_index = index;
     else if(app->current == ViewSaved)
         app->saved_index = index;
+    else if(app->current == ViewBlast)
+        app->blast_index = index;
+    else if(app->current == ViewPlaylist)
+        app->playlist_list_index = index;
     else if(app->current == ViewUnsaved)
         app->unsaved_index = index;
     else if(app->current == ViewDatabase && index >= MenuFileBase)
@@ -2097,15 +3327,33 @@ static bool custom_event(void* context, uint32_t event) {
         menu_tick(app);
         return true;
     }
+    if(event == EventBlastStop) {
+        blast_stop(app);
+        return true;
+    }
+    if(event == EventPlaylistStop) {
+        playlist_stop(app);
+        return true;
+    }
+    if(event == EventPlaylistNext) {
+        playlist_advance(app);
+        return true;
+    }
     if(event == EventSectionLeft || event == EventSectionRight) {
         int section = section_of(app);
-        if(!app->reading && !app->emulating && section >= 0) {
+        if(!app->reading && !app->emulating && !app->playlist_running && section >= 0) {
             show_section(app, section + (event == EventSectionRight ? 1 : -1));
         }
         return true;
     }
     if(event == EventFavNoted) {
-        if(app->current == ViewNotice) show_tag(app);
+        if(app->cut_notice) {
+            app->cut_notice = false;
+            app->current = app->notice_return;
+            view_dispatcher_switch_to_view(app->dispatcher, ViewMenu);
+        } else if(app->current == ViewNotice) {
+            show_tag(app);
+        }
         return true;
     }
     if(event == EventTagPrev || event == EventTagNext) {
@@ -2125,12 +3373,25 @@ static bool custom_event(void* context, uint32_t event) {
         return true;
     }
 
+    /* Blast/Playlist chrome: Left Back aborts; Center Next advances playlist. */
+    if(event == GuiButtonTypeLeft + 100 && (app->blasting || app->playlist_running)) {
+        if(app->blasting)
+            blast_stop(app);
+        else
+            playlist_stop(app);
+        return true;
+    }
+    if(event == GuiButtonTypeCenter + 100 && app->playlist_running) {
+        playlist_advance(app);
+        return true;
+    }
+
     if(app->emulating && event == GuiButtonTypeCenter + 100) {
         stop_emulate(app);
         if(!start_emulate(app, true)) show_tag(app);
         return true;
     }
-    if(app->emulating) return true;
+    if(app->emulating || app->playlist_running) return true;
 
     if(app->current == ViewDatabase && event >= MenuFileBase &&
        event < (uint32_t)MenuFileBase + app->db_count) {
@@ -2141,34 +3402,62 @@ static bool custom_event(void* context, uint32_t event) {
         open_listed(app, (uint8_t)(event - MenuFileBase));
         return true;
     }
-    if(event == MenuEmpty) {
+    if(event == MenuPlaylistMk8) {
+        if(playlist_confirm_start(app))
+            playlist_start(app);
+        else
+            show_playlist_list(app);
+    } else if(event == MenuEmpty) {
         if(app->current == ViewDatabase)
             db_up(app);
-        else if(app->current == ViewSaved)
+        else if(
+            app->sort_series && app->in_series &&
+            (app->current == ViewSaved || app->current == ViewBlast ||
+             app->current == ViewUnsaved)) {
+            app->in_series = false;
+            show_file_list(app, app->current != ViewUnsaved);
+        } else if(
+            app->current == ViewSaved || app->current == ViewBlast ||
+            app->current == ViewPlaylist) {
             show_menu(app);
-        else
+        } else {
             show_scan(app);
+        }
     } else if(event == MenuUnsaved) {
+        app->in_series = false;
         show_file_list(app, false);
     } else if(event == MenuRead) {
         start_read(app);
-    } else if(event == MenuSettings) {
-        show_settings(app);
     } else if(event == MenuVersion) {
         show_settings(app);
     } else if(event == MenuAuto) {
         app->auto_uid = !app->auto_uid;
         save_settings(app);
         show_settings(app);
+    } else if(event == MenuSort) {
+        app->sort_series = !app->sort_series;
+        app->in_series = false;
+        save_settings(app);
+        show_settings(app);
+    } else if(event == MenuClickVol) {
+        app->click_vol = click_volume_next(app->click_vol);
+        save_settings(app);
+        amiibo_transmit_click(app);
+        show_settings(app);
     } else if(event == MenuKeys) {
         if(app->keys_loaded) {
             app_alert(app, "Keys loaded", app->key_path);
         } else {
-            app_alert(app, "Keys missing", "Put key_retail.bin\nin apps_data/\namiibo_emulator");
+            app_alert(
+                app,
+                "Keys missing",
+                "Put key_retail.bin\nin apps_data/\namiibo_emulator\n(any subfolder)");
         }
         show_settings(app);
-    } else if(event == MenuClean) {
-        show_cleanup(app);
+    } else if(event == MenuDeleteScanned) {
+        show_cleanup(app, CleanupScanned);
+    } else if(event == MenuDeleteFavorites) {
+        show_cleanup(app, CleanupFavorites);
     } else if(event == GuiButtonTypeLeft + 100) {
         if(app->uid_confirm) {
             app->uid_confirm = false;
@@ -2180,11 +3469,14 @@ static bool custom_event(void* context, uint32_t event) {
             show_uid_confirm(app);
         }
     } else if(event == GuiButtonTypeCenter + 100) {
-        start_emulate(app, false);
+        if(app->origin == OriginBlast)
+            blast_start(app);
+        else
+            start_emulate(app, false);
     } else if(event == GuiButtonTypeRight + 100) {
         if(app->origin == OriginDatabase) {
             if(assign_uid(app)) show_tag(app);
-        } else {
+        } else if(app->origin != OriginBlast) {
             delete_current(app);
         }
     }
@@ -2196,6 +3488,14 @@ static bool back_event(void* context) {
     if(app->reading || app->current == ViewRead) {
         stop_read(app);
         show_scan(app);
+        return true;
+    }
+    if(app->blasting) {
+        blast_stop(app);
+        return true;
+    }
+    if(app->playlist_running) {
+        playlist_stop(app);
         return true;
     }
     if(app->emulating || app->current == ViewEmulate) {
@@ -2212,12 +3512,26 @@ static bool back_event(void* context) {
         db_up(app);
         return true;
     }
-    if(app->current == ViewSaved) {
+    if(app->current == ViewPlaylist) {
         show_menu(app);
         return true;
     }
+    if(app->current == ViewSaved || app->current == ViewBlast) {
+        if(app->sort_series && app->in_series) {
+            app->in_series = false;
+            show_file_list(app, true);
+        } else {
+            show_menu(app);
+        }
+        return true;
+    }
     if(app->current == ViewUnsaved) {
-        show_scan(app);
+        if(app->sort_series && app->in_series) {
+            app->in_series = false;
+            show_file_list(app, false);
+        } else {
+            show_scan(app);
+        }
         return true;
     }
     if(app->current == ViewMy || app->current == ViewSettings || app->current == ViewHelp ||
@@ -2225,12 +3539,22 @@ static bool back_event(void* context) {
         show_menu(app);
         return true;
     }
-    if(app->uid_confirm || app->current == ViewNotice) {
+    if(app->current == ViewNotice) {
+        if(app->cut_notice) {
+            app->cut_notice = false;
+            app->current = app->notice_return;
+            view_dispatcher_switch_to_view(app->dispatcher, ViewMenu);
+        } else {
+            show_tag(app);
+        }
+        return true;
+    }
+    if(app->uid_confirm) {
         show_tag(app);
         return true;
     }
     if(app->current == ViewTag) {
-        if(app->origin == OriginSaved)
+        if(app->origin == OriginSaved || app->origin == OriginBlast)
             show_file_list(app, true);
         else if(app->origin == OriginUnsaved)
             show_file_list(app, false);
@@ -2273,17 +3597,17 @@ int32_t flipper_amiibo_app(void* arg) {
     app->dialogs = furi_record_open(RECORD_DIALOGS);
     app->notifications = furi_record_open(RECORD_NOTIFICATION);
     app->gui = furi_record_open(RECORD_GUI);
-    storage_simply_mkdir(app->storage, APP_DATA_PATH(""));
-    storage_simply_mkdir(app->storage, APP_DATA_PATH("db"));
-    storage_simply_mkdir(app->storage, APP_DATA_PATH("favorites"));
-    storage_simply_mkdir(app->storage, APP_DATA_PATH("scanned"));
-    move_legacy_files(app->storage, APP_DATA_PATH("saved"), APP_DATA_PATH("favorites"));
-    move_legacy_files(app->storage, APP_DATA_PATH("unsaved"), APP_DATA_PATH("scanned"));
+    storage_simply_mkdir(app->storage, AMIIBO_EXT_DATA_DIR);
+    storage_simply_mkdir(app->storage, AMIIBO_DB_PATH);
+    storage_simply_mkdir(app->storage, AMIIBO_FAV_PATH);
+    storage_simply_mkdir(app->storage, AMIIBO_SCAN_PATH);
+    move_legacy_files(app->storage, AMIIBO_EXT_DATA_DIR "/saved", AMIIBO_FAV_PATH);
+    move_legacy_files(app->storage, AMIIBO_EXT_DATA_DIR "/unsaved", AMIIBO_SCAN_PATH);
     load_settings(app);
     load_keys(app);
 
-    app->path = furi_string_alloc_set(APP_DATA_PATH("db"));
-    app->db_path = furi_string_alloc_set(APP_DATA_PATH("db"));
+    app->path = furi_string_alloc_set(AMIIBO_DB_PATH);
+    app->db_path = furi_string_alloc_set(AMIIBO_DB_PATH);
     for(uint8_t i = 0; i < FILE_MAX; i++)
         app->files[i] = furi_string_alloc();
     app->info = furi_string_alloc();
@@ -2309,6 +3633,10 @@ int32_t flipper_amiibo_app(void* arg) {
     view_stack_add_view(app->tag_stack, widget_get_view(app->widget));
     view_stack_add_view(app->tag_stack, app->tag_buttons);
     app->splash_view = view_alloc();
+    view_allocate_model(app->splash_view, ViewModelTypeLocking, sizeof(SplashModel));
+    SplashModel* splash_model = view_get_model(app->splash_view);
+    splash_model->frame = 0;
+    view_commit_model(app->splash_view, false);
     view_set_context(app->splash_view, app);
     view_set_draw_callback(app->splash_view, splash_draw);
     view_set_input_callback(app->splash_view, splash_input);
@@ -2323,6 +3651,7 @@ int32_t flipper_amiibo_app(void* arg) {
     view_set_draw_callback(app->menu_view, menu_draw);
     view_set_input_callback(app->menu_view, menu_input);
     app->popup = popup_alloc();
+    app->loading = loading_alloc();
     app->menu_timer = furi_timer_alloc(menu_timer_cb, FuriTimerTypePeriodic, app);
     app->help_view = view_alloc();
     view_allocate_model(app->help_view, ViewModelTypeLocking, sizeof(PageModel));
@@ -2364,11 +3693,17 @@ int32_t flipper_amiibo_app(void* arg) {
     view_dispatcher_add_view(app->dispatcher, ViewNotice, popup_get_view(app->popup));
     view_dispatcher_add_view(app->dispatcher, ViewHelp, app->help_view);
     view_dispatcher_add_view(app->dispatcher, ViewAbout, app->about_view);
+    view_dispatcher_add_view(app->dispatcher, ViewLoading, loading_get_view(app->loading));
 
     view_dispatcher_set_tick_event_callback(app->dispatcher, app_tick, furi_ms_to_ticks(50));
     show_splash(app);
     view_dispatcher_run(app->dispatcher);
 
+    if(app->playlist_running) {
+        app->playlist_running = false;
+        playlist_cleanup_nfc(app);
+        playlist_paths_free(app);
+    }
     if(app->reading) stop_read(app);
     if(app->emulating) stop_emulate(app);
     furi_timer_stop(app->menu_timer);
@@ -2387,6 +3722,7 @@ int32_t flipper_amiibo_app(void* arg) {
     view_dispatcher_remove_view(app->dispatcher, ViewNotice);
     view_dispatcher_remove_view(app->dispatcher, ViewHelp);
     view_dispatcher_remove_view(app->dispatcher, ViewAbout);
+    view_dispatcher_remove_view(app->dispatcher, ViewLoading);
     furi_timer_free(app->menu_timer);
     view_free(app->splash_view);
     view_free(app->cleanup_view);
@@ -2395,6 +3731,7 @@ int32_t flipper_amiibo_app(void* arg) {
     view_free(app->about_view);
     widget_free(app->widget);
     popup_free(app->popup);
+    loading_free(app->loading);
     with_view_model(
         app->list_view,
         ListModel * model,

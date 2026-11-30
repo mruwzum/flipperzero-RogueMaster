@@ -235,6 +235,7 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             subghz->last_settings->preset_index,
             subghz->tx_power);
         subghz->history = subghz_history_alloc();
+        subghz->history_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     }
 
     subghz_rx_key_state_set(subghz, SubGhzRxKeyStateIDLE);
@@ -289,6 +290,7 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
     // handler, leaving a registered view that view_dispatcher_free furi_checks on. Must stay
     // above the view dispatcher, last settings and notification teardown - the plugin uses them.
     subghz_frequency_analyzer_plugin_unload(subghz);
+    subghz_scene_plugin_unload(subghz);
 
     if(subghz->rpc_ctx) {
         rpc_system_app_set_callback(subghz->rpc_ctx, NULL, NULL);
@@ -364,6 +366,7 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
 
     if(!alloc_for_tx_only) {
         subghz_history_free(subghz->history);
+        furi_mutex_free(subghz->history_mutex);
     }
 
 #else

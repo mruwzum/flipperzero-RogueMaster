@@ -34,13 +34,12 @@ void subghz_scene_receiver_info_callback(GuiButtonType result, InputType type, v
     }
 }
 
-bool subghz_scene_receiver_info_update_parser(void* context) {
-    SubGhz* subghz = context;
-
-    if(subghz_txrx_load_decoder_by_name_protocol(
+bool subghz_scene_receiver_info_update_parser_locked(SubGhz* subghz) {
+    // RX can still change history. The caller holds history_mutex.
+    if((subghz->idx_menu_chosen < subghz_history_get_item(subghz->history)) &&
+       subghz_txrx_load_decoder_by_name_protocol(
            subghz->txrx,
            subghz_history_get_protocol_name(subghz->history, subghz->idx_menu_chosen))) {
-        // we are trying to deserialize without checking for errors, since it is assumed that we just received this chignal
         if(subghz_protocol_decoder_base_deserialize(
                subghz_txrx_get_decoder(subghz->txrx),
                subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen)) !=
@@ -66,6 +65,14 @@ bool subghz_scene_receiver_info_update_parser(void* context) {
         return true;
     }
     return false;
+}
+
+bool subghz_scene_receiver_info_update_parser(void* context) {
+    SubGhz* subghz = context;
+    furi_mutex_acquire(subghz->history_mutex, FuriWaitForever);
+    const bool parsed = subghz_scene_receiver_info_update_parser_locked(subghz);
+    furi_mutex_release(subghz->history_mutex);
+    return parsed;
 }
 
 void subghz_scene_receiver_info_draw_widget(SubGhz* subghz) {
@@ -151,6 +158,12 @@ void subghz_scene_receiver_info_on_enter(void* context) {
 
     subghz_custom_btns_reset();
 
+    // The signal at idx_menu_chosen is open from here until the list is shown again. The
+    // receiver scene has set this already; the Decode RAW list has not
+    furi_mutex_acquire(subghz->history_mutex, FuriWaitForever);
+    subghz->history_item_open = true;
+    furi_mutex_release(subghz->history_mutex);
+
     subghz_scene_receiver_info_draw_widget(subghz);
 
     if(!subghz->history_full &&
@@ -174,15 +187,17 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
             // for all of this we use subghz_block_generic_global.endless_tx in protocols _yield function.
             subghz->state_notifications = SubGhzNotificationStateTx;
             subghz_block_generic_global.endless_tx = true;
-            if(!subghz_tx_start(
-                   subghz,
-                   subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen))) {
-                if(!scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneDecodeRAW)) {
-                    subghz_txrx_rx_start(subghz->txrx);
-                    subghz_txrx_hopper_unpause(subghz->txrx);
-                }
-                subghz->state_notifications = subghz->history_full ? SubGhzNotificationStateIDLE :
-                                                                     SubGhzNotificationStateRx;
+            // Looked up under the lock but sent outside it: starting TX stops RX, which
+            // joins the worker thread, and that thread may be waiting for the lock. The
+            // entry cannot go in the meantime, it is the open one
+            furi_mutex_acquire(subghz->history_mutex, FuriWaitForever);
+            FlipperFormat* fff_data =
+                subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen);
+            furi_mutex_release(subghz->history_mutex);
+            if(!subghz_tx_start(subghz, fff_data)) {
+                subghz_txrx_rx_start(subghz->txrx);
+                subghz_txrx_hopper_unpause(subghz->txrx);
+                subghz->state_notifications = SubGhzNotificationStateRx;
                 subghz_block_generic_global.endless_tx = false;
             }
             return true;

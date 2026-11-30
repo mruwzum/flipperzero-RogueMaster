@@ -55,6 +55,8 @@ struct WeatherStationApp {
     WSReceiverInfo* ws_receiver_info;
     WSLock lock;
     SubGhzSetting* setting;
+    FuriString* file_path;
+    uint8_t* raw_preset_data; // Owned by the app while RAW history holds preset references.
 };
 
 void ws_preset_init(

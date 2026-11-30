@@ -42,6 +42,7 @@
 #include "helpers/subghz_txrx.h"
 #include "helpers/subghz_gps.h"
 #include "helpers/subghz_frequency_analyzer_plugin.h"
+#include "helpers/subghz_scene_plugin.h"
 
 #include <flipper_application/plugins/composite_resolver.h>
 #include <flipper_application/plugins/plugin_manager.h>
@@ -101,13 +102,16 @@ struct SubGhz {
     SubGhzHistory* history;
     bool history_full;
     SubGhzGPS* gps;
+    uint32_t gps_view_last_refresh;
     SubGhzRepeaterState repeater;
     bool repeater_bin_raw_was_off;
 
-    // Frequency Analyzer, resident only while its scene is on screen
+    // The analyzer and settings plugins are loaded only while their scenes are active.
     CompositeApiResolver* api_resolver;
     PluginManager* freq_analyzer_plugin_manager;
     const SubGhzFrequencyAnalyzerPlugin* freq_analyzer_plugin;
+    PluginManager* scene_plugin_manager;
+    const SubGhzScenePlugin* scene_plugin;
 
     uint16_t idx_menu_chosen;
     SubGhzLoadTypeFile load_type_file;
@@ -117,6 +121,19 @@ struct SubGhz {
 
     uint8_t tx_power;
     void* rpc_ctx;
+
+    // Kept at the end: the Add Manually and Frequency Analyzer plugins are loaded from the
+    // SD card and read this struct, and fields added here leave every offset they know alone
+
+    // The read list is written from two threads: by the radio worker, in the receive
+    // callback, and by the GUI. This serialises them, and idx_menu_chosen with the list it
+    // indexes. Never hold it across anything that stops RX: stopping joins the worker
+    // thread, and that thread may be waiting for this very mutex
+    FuriMutex* history_mutex;
+    // Set once Info has the signal at idx_menu_chosen open, until the list is shown again.
+    // Send and Save act on that signal, so while this is set it is never dropped to make
+    // room, and idx_menu_chosen follows it instead of following the list's cursor
+    bool history_item_open;
 };
 
 #ifdef __cplusplus
@@ -135,6 +152,8 @@ bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format);
  * @return true if the decoder was loaded and deserialized successfully
  */
 bool subghz_scene_receiver_info_update_parser(void* context);
+/** Same parser; caller must already hold history_mutex. */
+bool subghz_scene_receiver_info_update_parser_locked(SubGhz* subghz);
 void subghz_dialog_message_freq_error(SubGhz* subghz, SubGhzTx can_tx);
 
 bool subghz_key_load(SubGhz* subghz, const char* file_path, bool show_dialog);
