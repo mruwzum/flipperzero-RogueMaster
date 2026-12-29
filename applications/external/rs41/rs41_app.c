@@ -5,8 +5,8 @@
  * Vaisala RS41 radiosondes on 400–406 MHz.
  *
  * Controls:
- *   UP / DOWN  : change receive frequency (±0.1 MHz)
- *   OK         : start / stop reception
+ *   UP / DOWN  : tune by 10 kHz (short) or 100 kHz (long)
+ *   OK         : start / stop reception, hold to start Auto Hunt
  *   BACK       : exit
  *
  * CC1101 configuration:
@@ -19,7 +19,7 @@
  *
  * After sync detection the CC1101 fills its RX FIFO with the remaining
  * 6 sync bytes + 312 payload bytes = 318 bytes total.  The radio thread
- * polls RXBYTES via furi_hal_subghz_rx_pipe_not_empty() / read_packet()
+ * polls RXBYTES and reads the FIFO via the selected radio backend
  * and accumulates them.  When 318 bytes are collected the 312-byte payload
  * (offset +6) is passed to rs41_decode().
  */
@@ -38,6 +38,7 @@
 #include <string.h>
 
 #include "rs41_decoder.h"
+#include "rs41_hunt.h"
 #include "radio_hw.h"
 
 /* Bit 7 of RXBYTES register: set if RX FIFO has overflowed */
@@ -124,14 +125,12 @@ static const uint8_t CC1101_RS41_PRESET[] = {
 
 /* ── Constants ───────────────────────────────────────────────────────────── */
 #define FRAME_FIFO_LEN 318 /* 6 remaining sync bytes + 312 payload */
-#define FREQ_STEP_MHZ  0.1f
-#define FREQ_MIN_MHZ   400.1f
-#define FREQ_MAX_MHZ   406.0f
-#define FREQ_DEFAULT   403.0f
 #define RX_TIMEOUT_MS  2500 /* restart if no new FIFO bytes for this long */
 
-#define SCAN_CHANNELS 61 /* 400.0 – 406.0 MHz in 0.1 MHz steps        */
-#define SCAN_DWELL_MS 150 /* dwell time per channel during scan          */
+#define SCAN_STEP_HZ   100000
+#define SCAN_CHANNELS  ((RS41_MAX_HZ - RS41_MIN_HZ) / SCAN_STEP_HZ + 1)
+#define SCAN_DWELL_MS  150 /* dwell time per channel during scan          */
+#define HUNT_SETTLE_MS 6 /* RSSI only, after synthesizer calibration    */
 
 #define SIG_HIST_LEN 10 /* number of recent packet attempts to display */
 
@@ -155,16 +154,20 @@ typedef struct {
     FuriThread* radio_thread;
     volatile bool radio_running; /* set false to stop the radio thread */
 
-    /* Radio config (written by main thread, read by radio thread) */
-    volatile float freq_mhz;
+    /* Manual tuning is controlled by the input thread. Auto Hunt owns its
+     * own frequency until the radio thread is joined. */
+    volatile int32_t freq_hz;
     bool rx_active; /* true = RX thread is started */
     volatile bool scan_mode; /* true = radio thread runs scanner */
     RadioSource radio_source; /* RadioInternal or RadioExternal */
+    bool auto_hunt;
+    Rs41Hunt hunt;
 
     /* Latest decoded sonde data — access under mutex */
     Rs41Frame frame;
     bool has_data;
-    uint32_t last_frame_tick;
+    int32_t hunt_hz;
+    Rs41HuntPhase hunt_phase;
 
     /* Scanner state — access under mutex */
     int8_t scan_rssi[SCAN_CHANNELS]; /* last measured RSSI per channel    */
@@ -184,15 +187,56 @@ typedef struct {
 
 /* ── Radio thread ────────────────────────────────────────────────────────── */
 
-static void radio_start_rx(AppCtx* app) {
-    uint32_t freq_hz = (uint32_t)(app->freq_mhz * 1.0e6f);
+static int32_t scan_frequency(int channel) {
+    return RS41_MIN_HZ + channel * SCAN_STEP_HZ;
+}
+
+static int8_t sample_rssi(RadioSource source, int32_t hz, uint32_t dwell_ms) {
+    radio_hw_idle(source);
+    radio_hw_flush_rx(source);
+    radio_hw_set_frequency(source, hz);
+    radio_hw_rx(source);
+    furi_delay_ms(dwell_ms);
+    float rssi = radio_hw_get_rssi(source);
+    return (int8_t)CLAMP(rssi, 127.0f, -128.0f);
+}
+
+static void clear_reception(AppCtx* app) {
+    app->has_data = false;
+    app->sig_any = false;
+    app->sig_head = 0;
+    memset(app->sig_hist, 0, sizeof(app->sig_hist));
+}
+
+static void show_hunt_progress(AppCtx* app) {
+    furi_mutex_acquire(app->mutex, FuriWaitForever);
+    app->hunt_hz = app->hunt.frequency_hz;
+    app->hunt_phase = app->hunt.phase;
+    clear_reception(app);
+    furi_mutex_release(app->mutex);
+    view_port_update(app->viewport);
+}
+
+static void hunt_sweep(AppCtx* app) {
+    Rs41Hunt* hunt = &app->hunt;
+    unsigned bin = 0;
+    while(app->radio_running && hunt->phase == Rs41HuntSweep) {
+        /* Refresh the display roughly ten times a second. */
+        if(bin++ % 15 == 0) show_hunt_progress(app);
+        int8_t rssi = sample_rssi(app->radio_source, hunt->frequency_hz, HUNT_SETTLE_MS);
+        rs41_hunt_sample(hunt, rssi, furi_get_tick());
+    }
+    radio_hw_idle(app->radio_source);
+}
+
+static void radio_start_rx(AppCtx* app, int32_t freq_hz) {
     radio_hw_init(app->radio_source, CC1101_RS41_PRESET);
     radio_hw_set_frequency(app->radio_source, freq_hz);
     FURI_LOG_I(
         TAG,
-        "RX start [%s]: %.3f MHz",
+        "RX start [%s]: %ld Hz",
         app->radio_source == RadioInternal ? "INT" : "EXT",
-        (double)app->freq_mhz);
+        (long)freq_hz);
     radio_hw_rx(app->radio_source);
 }
 
@@ -211,18 +255,8 @@ static int32_t radio_thread_fn(void* ctx) {
                 for(int ch = 0; ch < SCAN_CHANNELS; ch++) {
                     if(!app->radio_running || !app->scan_mode) break;
 
-                    uint32_t freq_hz = (uint32_t)((400.0f + ch * 0.1f) * 1.0e6f);
-                    /* Must go IDLE before tuning — firmware furi_check asserts
-                     * state==IDLE in furi_hal_subghz_rx().                    */
-                    radio_hw_idle(app->radio_source);
-                    radio_hw_set_frequency(app->radio_source, freq_hz);
-                    radio_hw_rx(app->radio_source);
-                    furi_delay_ms(SCAN_DWELL_MS);
-
-                    float rssi_f = radio_hw_get_rssi(app->radio_source);
-                    int8_t rssi = (int8_t)(rssi_f < -128.0f ? -128 :
-                                           rssi_f > 127.0f  ? 127 :
-                                                              rssi_f);
+                    int8_t rssi =
+                        sample_rssi(app->radio_source, scan_frequency(ch), SCAN_DWELL_MS);
 
                     furi_mutex_acquire(app->mutex, FuriWaitForever);
                     app->scan_rssi[ch] = rssi;
@@ -240,23 +274,30 @@ static int32_t radio_thread_fn(void* ctx) {
             uint16_t buf_idx = 0;
             uint32_t last_byte_ms = 0;
             bool collecting = false;
-            float last_freq = 0.0f;
+            int32_t last_freq = app->freq_hz;
             uint32_t frames_rx = 0;
             uint32_t frames_ok = 0;
 
-            radio_start_rx(app);
-            last_freq = app->freq_mhz;
+            Rs41Hunt* hunt = app->auto_hunt ? &app->hunt : NULL;
+            if(hunt) rs41_hunt_start(hunt, last_freq, furi_get_tick());
+            radio_start_rx(app, last_freq);
 
             while(app->radio_running && !app->scan_mode) {
-                /* Retune if frequency changed */
-                float cur_freq = app->freq_mhz;
-                if(cur_freq != last_freq) {
-                    FURI_LOG_I(
-                        TAG, "Freq change: %.3f -> %.3f MHz", (double)last_freq, (double)cur_freq);
+                /* Check deadlines even with an empty FIFO or continuous noise.
+                 * A retry on the same frequency must also discard partial data. */
+                bool expired = hunt && rs41_hunt_expire(hunt, furi_get_tick());
+                if(expired) {
+                    if(hunt->phase == Rs41HuntSweep) hunt_sweep(app);
+                    if(!app->radio_running) break;
+                    show_hunt_progress(app);
+                }
+                int32_t cur_freq = hunt ? hunt->frequency_hz : app->freq_hz;
+                if(expired || cur_freq != last_freq) {
+                    FURI_LOG_I(TAG, "Freq change: %ld -> %ld Hz", (long)last_freq, (long)cur_freq);
                     last_freq = cur_freq;
                     collecting = false;
                     buf_idx = 0;
-                    radio_start_rx(app);
+                    radio_start_rx(app, last_freq);
                 }
 
                 uint8_t rxbytes_reg = radio_hw_rxbytes(app->radio_source);
@@ -265,7 +306,7 @@ static int32_t radio_thread_fn(void* ctx) {
                     FURI_LOG_W(TAG, "FIFO overflow at buf=%u — restarting RX", (unsigned)buf_idx);
                     collecting = false;
                     buf_idx = 0;
-                    radio_start_rx(app);
+                    radio_start_rx(app, last_freq);
                     furi_delay_ms(2);
                     continue;
                 }
@@ -281,7 +322,7 @@ static int32_t radio_thread_fn(void* ctx) {
                                 (unsigned)buf_idx);
                             collecting = false;
                             buf_idx = 0;
-                            radio_start_rx(app);
+                            radio_start_rx(app, last_freq);
                         }
                     }
                     furi_delay_ms(2);
@@ -375,6 +416,12 @@ static int32_t radio_thread_fn(void* ctx) {
 
                     Rs41Frame decoded;
                     bool ok = rs41_decode(fifo_buf + 6, rssi, &decoded);
+                    bool acquired = false;
+                    if(ok && hunt) {
+                        bool tracking = hunt->phase == Rs41HuntLocked;
+                        ok = rs41_hunt_accept(hunt, decoded.id, furi_get_tick());
+                        acquired = ok && !tracking;
+                    }
                     if(ok) {
                         frames_ok++;
                         FURI_LOG_I(
@@ -391,16 +438,25 @@ static int32_t radio_thread_fn(void* ctx) {
                             (double)decoded.pres);
 
                         furi_mutex_acquire(app->mutex, FuriWaitForever);
+                        /* A manual retune can race the last frame on the old channel. */
+                        if(!hunt && app->freq_hz != last_freq) {
+                            furi_mutex_release(app->mutex);
+                            collecting = false;
+                            buf_idx = 0;
+                            continue;
+                        }
                         app->frame = decoded;
                         app->has_data = true;
-                        app->last_frame_tick = furi_get_tick();
+                        if(hunt) app->hunt_phase = hunt->phase;
                         app->sig_hist[app->sig_head] = 1;
                         app->sig_head = (app->sig_head + 1) % SIG_HIST_LEN;
                         app->sig_any = true;
                         furi_mutex_release(app->mutex);
 
                         view_port_update(app->viewport);
-                        notification_message(app->notifications, &sequence_blink_green_10);
+                        notification_message(
+                            app->notifications,
+                            acquired ? &sequence_success : &sequence_blink_green_10);
                     } else {
                         FURI_LOG_W(
                             TAG,
@@ -418,7 +474,7 @@ static int32_t radio_thread_fn(void* ctx) {
 
                     collecting = false;
                     buf_idx = 0;
-                    radio_start_rx(app);
+                    radio_start_rx(app, last_freq);
                 }
             }
 
@@ -437,6 +493,11 @@ static int32_t radio_thread_fn(void* ctx) {
 }
 
 /* ── Display helpers ─────────────────────────────────────────────────────── */
+
+static void format_frequency(char* buf, size_t size, int32_t hz) {
+    long khz = hz / 1000;
+    snprintf(buf, size, "%ld.%03ld MHz", khz / 1000, khz % 1000);
+}
 
 /* Format a coordinate: "50.0745N" or "014.4189E" */
 static void fmt_coord(char* buf, size_t sz, float val, char pos, char neg);
@@ -520,14 +581,15 @@ static void draw_scanner_cb(Canvas* canvas, AppCtx* app) {
     }
 
     /* Separator below bar graph */
-    canvas_draw_line(canvas, 0, 49, 127, 49);
+    canvas_draw_line(canvas, 0, 48, 127, 48);
 
     /* Info row: selected channel frequency + RSSI */
     canvas_set_font(canvas, FontSecondary);
     char info[32];
-    float cursor_mhz = 400.0f + (float)cursor * 0.1f;
-    snprintf(info, sizeof(info), "%.1f MHz  %d dBm", (double)cursor_mhz, (int)rssi_copy[cursor]);
-    canvas_draw_str(canvas, 0, 58, info);
+    char freq_str[16];
+    format_frequency(freq_str, sizeof(freq_str), scan_frequency(cursor));
+    snprintf(info, sizeof(info), "%s  %d dBm", freq_str, (int)rssi_copy[cursor]);
+    canvas_draw_str(canvas, 0, 56, info);
 
     /* Hint */
     canvas_draw_str(canvas, 0, 64, "LR:move  OK:tune+decode");
@@ -559,6 +621,15 @@ static void draw_cb(Canvas* canvas, void* ctx) {
         return;
     }
 
+    furi_mutex_acquire(app->mutex, FuriWaitForever);
+    bool hunting = app->auto_hunt;
+    bool active = app->rx_active;
+    bool has_data = app->has_data;
+    int32_t hz = hunting ? app->hunt_hz : app->freq_hz;
+    Rs41HuntPhase phase = app->hunt_phase;
+    Rs41Frame f = app->frame;
+    furi_mutex_release(app->mutex);
+
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
 
@@ -566,14 +637,14 @@ static void draw_cb(Canvas* canvas, void* ctx) {
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 0, 8, "RS41");
 
-    char freq_str[12];
-    snprintf(freq_str, sizeof(freq_str), "%.1f MHz", (double)app->freq_mhz);
-    canvas_draw_str(canvas, 38, 8, freq_str);
+    char freq_str[16];
+    format_frequency(freq_str, sizeof(freq_str), hz);
+    canvas_draw_str(canvas, 30, 8, freq_str);
 
-    if(app->rx_active) canvas_draw_str(canvas, 97, 8, "[RX]");
+    canvas_set_font(canvas, FontSecondary);
+    if(active) canvas_draw_str(canvas, 96, 8, "[RX]");
 
     /* Radio source indicator: small "IN"/"EX" at top right */
-    canvas_set_font(canvas, FontSecondary);
     canvas_draw_str_aligned(
         canvas, 127, 8, AlignRight, AlignBottom, app->radio_source == RadioInternal ? "IN" : "EX");
     canvas_set_font(canvas, FontPrimary);
@@ -581,10 +652,30 @@ static void draw_cb(Canvas* canvas, void* ctx) {
     canvas_draw_line(canvas, 0, 10, 127, 10);
 
     /* ── Content ─────────────────────────────────────────────────────── */
-    if(!app->rx_active && !app->has_data) {
+    if(hunting && !has_data) {
+        canvas_draw_str_aligned(canvas, 64, 22, AlignCenter, AlignCenter, "Auto Hunt");
         canvas_set_font(canvas, FontSecondary);
-        canvas_draw_str_aligned(canvas, 64, 22, AlignCenter, AlignCenter, "OK: start RX");
-        canvas_draw_str_aligned(canvas, 64, 31, AlignCenter, AlignCenter, "UP/DN: tune freq");
+        const char* status = phase == Rs41HuntSweep     ? "Scanning 400-406 MHz" :
+                             phase == Rs41HuntCandidate ? "Checking signal" :
+                                                          "Priority check";
+        canvas_draw_str_aligned(canvas, 64, 34, AlignCenter, AlignCenter, status);
+        if(phase == Rs41HuntSweep) {
+            float progress = (float)(hz - RS41_MIN_HZ) / (RS41_MAX_HZ - RS41_MIN_HZ);
+            elements_progress_bar(canvas, 8, 41, 112, progress);
+        } else {
+            canvas_draw_str_aligned(
+                canvas, 64, 45, AlignCenter, AlignCenter, "Waiting for RS41 ID");
+        }
+        canvas_draw_str_aligned(canvas, 64, 57, AlignCenter, AlignCenter, "OK: stop   BACK: exit");
+        return;
+    }
+
+    if(!active && !has_data) {
+        canvas_set_font(canvas, FontSecondary);
+        canvas_draw_str_aligned(
+            canvas, 64, 22, AlignCenter, AlignCenter, "OK: RX   Hold: Auto Hunt");
+        canvas_draw_str_aligned(
+            canvas, 64, 31, AlignCenter, AlignCenter, "UP/DN:10  long:100 kHz");
         canvas_draw_str_aligned(canvas, 64, 40, AlignCenter, AlignCenter, "RIGHT: freq scan");
         canvas_draw_str_aligned(
             canvas, 64, 49, AlignCenter, AlignCenter, "LEFT: INT/EXT  L-LEFT:?");
@@ -592,18 +683,13 @@ static void draw_cb(Canvas* canvas, void* ctx) {
         return;
     }
 
-    if(app->rx_active && !app->has_data) {
+    if(active && !has_data) {
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_str_aligned(canvas, 64, 26, AlignCenter, AlignCenter, "Searching...");
         canvas_draw_str_aligned(canvas, 64, 38, AlignCenter, AlignCenter, "RIGHT: freq scan");
         canvas_draw_str_aligned(canvas, 64, 50, AlignCenter, AlignCenter, "OK:stop  BACK:exit");
         return;
     }
-
-    /* Has data — show sonde info */
-    furi_mutex_acquire(app->mutex, FuriWaitForever);
-    Rs41Frame f = app->frame;
-    furi_mutex_release(app->mutex);
 
     canvas_set_font(canvas, FontSecondary);
 
@@ -673,13 +759,43 @@ static void draw_cb(Canvas* canvas, void* ctx) {
     }
 
     /* Status hint at bottom */
-    canvas_draw_str(canvas, 0, 63, "OK:stop RT:scan UP/DN:freq");
+    const char* hint = hunting ? "Hunt locked   OK: stop" :
+                       active  ? "OK:stop RT:scan UP/DN:freq" :
+                                 "OK: RX   Hold: Auto Hunt";
+    canvas_draw_str(canvas, 0, 63, hint);
 }
 
 /* ── Input callback (called from GUI thread) ─────────────────────────────── */
 static void input_cb(InputEvent* event, void* ctx) {
     FuriMessageQueue* queue = ctx;
     furi_message_queue_put(queue, event, 0);
+}
+
+static void start_radio(AppCtx* app, bool hunting) {
+    furi_mutex_acquire(app->mutex, FuriWaitForever);
+    clear_reception(app);
+    app->auto_hunt = hunting;
+    app->hunt_hz = app->freq_hz;
+    app->hunt_phase = Rs41HuntPriority;
+    app->radio_running = true;
+    app->rx_active = true;
+    furi_mutex_release(app->mutex);
+    app->radio_thread = furi_thread_alloc_ex("RS41Radio", 4096, radio_thread_fn, app);
+    furi_thread_start(app->radio_thread);
+}
+
+static void stop_radio(AppCtx* app) {
+    if(!app->rx_active) return;
+    app->radio_running = false;
+    furi_thread_join(app->radio_thread);
+    furi_thread_free(app->radio_thread);
+    app->radio_thread = NULL;
+    furi_mutex_acquire(app->mutex, FuriWaitForever);
+    if(app->auto_hunt && app->has_data) app->freq_hz = app->hunt_hz;
+    app->auto_hunt = false;
+    app->rx_active = false;
+    app->scan_mode = false;
+    furi_mutex_release(app->mutex);
 }
 
 /* ── App entry point ─────────────────────────────────────────────────────── */
@@ -689,19 +805,9 @@ int32_t rs41_app(void* p) {
     AppCtx* app = malloc(sizeof(AppCtx));
     memset(app, 0, sizeof(AppCtx));
 
-    app->freq_mhz = FREQ_DEFAULT;
-    app->rx_active = false;
-    app->has_data = false;
-    app->last_frame_tick = 0;
-    app->scan_mode = false;
-    app->scan_cursor = 31; /* start at ~403 MHz */
+    app->freq_hz = RS41_DEFAULT_HZ;
     app->view = AppViewDecoder;
     app->radio_source = RadioInternal;
-    app->sig_any = false;
-    app->sig_head = 0;
-    memset(app->sig_hist, 0, sizeof(app->sig_hist));
-    for(int i = 0; i < SCAN_CHANNELS; i++)
-        app->scan_rssi[i] = -120;
 
     /* Mutex for sonde state */
     app->mutex = furi_mutex_alloc(FuriMutexTypeNormal);
@@ -747,7 +853,7 @@ int32_t rs41_app(void* p) {
 
             case InputKeyOk:
                 /* Tune to cursor frequency and switch to decoder */
-                app->freq_mhz = 400.0f + (float)app->scan_cursor * 0.1f;
+                app->freq_hz = scan_frequency(app->scan_cursor);
                 app->scan_mode = false;
                 app->view = AppViewDecoder;
                 view_port_update(app->viewport);
@@ -777,53 +883,40 @@ int32_t rs41_app(void* p) {
                 break;
 
             case InputKeyOk:
-                if(!app->rx_active) {
-                    app->scan_mode = false;
-                    app->radio_running = true;
-                    app->rx_active = true;
-                    app->radio_thread =
-                        furi_thread_alloc_ex("RS41Radio", 4096, radio_thread_fn, app);
-                    furi_thread_start(app->radio_thread);
+                if(event.type == InputTypeLong && !app->auto_hunt) {
+                    stop_radio(app);
+                    start_radio(app, true);
+                } else if(!app->rx_active) {
+                    start_radio(app, false);
                 } else {
-                    app->radio_running = false;
-                    furi_thread_join(app->radio_thread);
-                    furi_thread_free(app->radio_thread);
-                    app->radio_thread = NULL;
-                    app->rx_active = false;
-                    app->scan_mode = false;
+                    stop_radio(app);
                 }
                 view_port_update(app->viewport);
                 break;
 
             case InputKeyUp:
-                if(app->freq_mhz < FREQ_MAX_MHZ - 0.001f) {
-                    app->freq_mhz += FREQ_STEP_MHZ;
-                    if(app->freq_mhz > FREQ_MAX_MHZ) app->freq_mhz = FREQ_MAX_MHZ;
-                }
+            case InputKeyDown: {
+                if(app->auto_hunt) break;
+                int32_t step = event.type == InputTypeLong ? SCAN_STEP_HZ : RS41_STEP_HZ;
+                int32_t next = app->freq_hz + (event.key == InputKeyUp ? step : -step);
+                furi_mutex_acquire(app->mutex, FuriWaitForever);
+                next = CLAMP(next, RS41_MAX_HZ, RS41_MIN_HZ);
+                if(next != app->freq_hz) clear_reception(app);
+                app->freq_hz = next;
+                furi_mutex_release(app->mutex);
                 view_port_update(app->viewport);
                 break;
-
-            case InputKeyDown:
-                if(app->freq_mhz > FREQ_MIN_MHZ + 0.001f) {
-                    app->freq_mhz -= FREQ_STEP_MHZ;
-                    if(app->freq_mhz < FREQ_MIN_MHZ) app->freq_mhz = FREQ_MIN_MHZ;
-                }
-                view_port_update(app->viewport);
-                break;
+            }
 
             case InputKeyRight:
                 /* Switch to frequency scanner; start radio thread if needed */
+                stop_radio(app);
+                app->scan_cursor = (app->freq_hz - RS41_MIN_HZ + SCAN_STEP_HZ / 2) / SCAN_STEP_HZ;
                 for(int i = 0; i < SCAN_CHANNELS; i++)
                     app->scan_rssi[i] = -120;
                 app->scan_mode = true;
                 app->view = AppViewScanner;
-                if(!app->rx_active) {
-                    app->radio_running = true;
-                    app->rx_active = true;
-                    app->radio_thread =
-                        furi_thread_alloc_ex("RS41Radio", 4096, radio_thread_fn, app);
-                    furi_thread_start(app->radio_thread);
-                }
+                start_radio(app, false);
                 view_port_update(app->viewport);
                 break;
 
@@ -850,11 +943,7 @@ int32_t rs41_app(void* p) {
     }
 
     /* ── Cleanup ─────────────────────────────────────────────────────── */
-    if(app->rx_active) {
-        app->radio_running = false;
-        furi_thread_join(app->radio_thread);
-        furi_thread_free(app->radio_thread);
-    }
+    stop_radio(app);
 
     gui_remove_view_port(app->gui, app->viewport);
     view_port_enabled_set(app->viewport, false);

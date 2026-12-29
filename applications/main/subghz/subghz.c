@@ -137,6 +137,13 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             subghz->view_dispatcher,
             SubGhzViewIdReceiver,
             subghz_view_receiver_get_view(subghz->subghz_receiver));
+
+        // Receiver Info
+        subghz->subghz_receiver_info = subghz_view_receiver_info_alloc();
+        view_dispatcher_add_view(
+            subghz->view_dispatcher,
+            SubGhzViewIdReceiverInfo,
+            subghz_view_receiver_info_get_view(subghz->subghz_receiver_info));
 #endif
     }
     // Popup
@@ -157,6 +164,13 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             subghz->view_dispatcher,
             SubGhzViewIdByteInput,
             byte_input_get_view(subghz->byte_input));
+
+        // Wheel Input
+        subghz->wheel_input = wheel_input_alloc();
+        view_dispatcher_add_view(
+            subghz->view_dispatcher,
+            SubGhzViewIdWheelInput,
+            wheel_input_get_view(subghz->wheel_input));
 
         // Custom Widget
         subghz->widget = widget_alloc();
@@ -207,7 +221,7 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
     subghz_last_settings_load(subghz->last_settings, preset_count);
     subghz_txrx_set_ext_leds_and_amp(subghz->txrx, subghz->last_settings->leds_and_amp);
     if(!alloc_for_tx_only) {
-        // Make sure we select a frequency available in loaded setting configuration
+        // Restore a manually entered frequency only in Debug and when the radio allows it.
         uint32_t last_frequency = subghz->last_settings->frequency;
         size_t count = subghz_setting_get_frequency_count(setting);
         bool found_last = false;
@@ -220,7 +234,11 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             }
             if(frequency == SUBGHZ_LAST_SETTING_DEFAULT_FREQUENCY) found_default = true;
         }
-        if(!found_last) {
+        const bool use_manual =
+            !found_last && furi_hal_rtc_is_flag_set(FuriHalRtcFlagDebug) &&
+            subghz_txrx_radio_device_check_tx(subghz->txrx, last_frequency) == SubGhzTxAllowed &&
+            subghz_txrx_radio_device_is_frequency_valid(subghz->txrx, last_frequency);
+        if(!found_last && !use_manual) {
             if(found_default) {
                 last_frequency = SUBGHZ_LAST_SETTING_DEFAULT_FREQUENCY;
             } else if(count > 0) {
@@ -272,6 +290,10 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
 #endif
     //Init Error_str
     subghz->error_str = furi_string_alloc();
+    if(alloc_for_tx_only) {
+        subghz->wheel_input = NULL;
+        subghz->subghz_receiver_info = NULL;
+    }
 
 #ifndef SUBGHZ_ADD_MANUALLY
     if(subghz->last_settings->gps_baudrate != 0) {
@@ -286,11 +308,10 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
     furi_assert(subghz);
 
 #ifndef SUBGHZ_ADD_MANUALLY
-    // Its scene drops it on exit, but a kill signals the event loop directly and runs no scene
-    // handler, leaving a registered view that view_dispatcher_free furi_checks on. Must stay
-    // above the view dispatcher, last settings and notification teardown - the plugin uses them.
+    // The scene unloads it on exit. Keep this fallback ahead of view and notification teardown.
     subghz_frequency_analyzer_plugin_unload(subghz);
     subghz_scene_plugin_unload(subghz);
+    subghz_decode_raw_worker_free(subghz);
 
     if(subghz->rpc_ctx) {
         rpc_system_app_set_callback(subghz->rpc_ctx, NULL, NULL);
@@ -309,6 +330,10 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
         // Receiver
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdReceiver);
         subghz_view_receiver_free(subghz->subghz_receiver);
+
+        // Receiver Info
+        view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdReceiverInfo);
+        subghz_view_receiver_info_free(subghz->subghz_receiver_info);
 #endif
 
         // TextInput
@@ -318,6 +343,10 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
         // ByteInput
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdByteInput);
         byte_input_free(subghz->byte_input);
+
+        // WheelInput
+        view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdWheelInput);
+        wheel_input_free(subghz->wheel_input);
 
         // Custom Widget
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdWidget);
@@ -485,7 +514,11 @@ int32_t subghz_app(char* p) {
     if(subghz->timer) {
         furi_timer_stop(subghz->timer);
         furi_timer_free(subghz->timer);
+        subghz->timer = NULL;
     }
+
+    // Loader close stops the dispatcher without leaving the current scene.
+    scene_manager_stop(subghz->scene_manager);
 
     furi_hal_power_suppress_charge_exit();
 
@@ -518,6 +551,7 @@ int32_t subghz_add_manually(void* p) {
     scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetType);
 
     view_dispatcher_run(subghz->view_dispatcher);
+    scene_manager_stop(subghz->scene_manager);
 
     subghz_free(subghz, alloc_for_tx);
 

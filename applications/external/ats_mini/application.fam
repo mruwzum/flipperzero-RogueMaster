@@ -1,0 +1,13 @@
+App(
+    appid="ats_mini_remote",
+    name="ATS-Mini Remote",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="ats_remote_app",
+    stack_size=2 * 1024,
+    fap_icon="ats_remote_10px.png",
+    fap_category="GPIO/ESP32",
+    fap_author="speculatrix",
+    fap_weburl="https://github.com/speculatrix/flipper_mini_ats",
+    fap_version="1.0",
+    fap_description="Control an ATS-Mini receiver over Wi-Fi via the Wi-Fi devboard",
+)

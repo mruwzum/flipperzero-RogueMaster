@@ -1,8 +1,10 @@
+# Flipper Zero Pokemon Crystal battle trainer.
 App(
     appid="pkmn_battle",
     name="Pokemon Battle [GBC]",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="pkb_app_main",
+    requires=["gui", "storage"],
     stack_size=4 * 1024,
     fap_icon="icon_10px.png",
     fap_file_assets="files",
@@ -10,6 +12,7 @@ App(
         "app/pkb_app.c",
         "app/gblink_clock_stub.c",
         "app/storage_glue.c",
+        "app/pinconf.c",
         "app/link_glue.c",
         "app/engine_glue.c",
         "app/views/battle_view.c",
@@ -31,7 +34,7 @@ App(
         # BSD-2. clock_timer.c (GPL-3.0, INT clock only) is deliberately left
         # out; app/gblink_clock_stub.c provides the symbols instead.
         Lib(
-            name="flipper-gblink",
+            name="flipper_gblink",
             fap_include_paths=["gblink/include", "./"],
             sources=[
                 "gblink/gblink.c",

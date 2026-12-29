@@ -55,6 +55,11 @@ typedef enum {
     ListCategory,
     ListUnverified
 } GtaListMode;
+typedef enum {
+    GuideQuick,
+    GuideGlitches,
+    GuidePatched,
+} GtaGuideKind;
 enum {
     ItemPs5,
     ItemXbox,
@@ -66,6 +71,7 @@ enum {
     ItemSafeCodes,
     ItemSecretMissions,
     ItemGlitches,
+    ItemPatched,
     ItemRow = 16,
     ItemCollection = 128,
     ItemDispatch = ItemCollection + GtaCollectionCount,
@@ -120,12 +126,10 @@ enum {
     GtaHomePageCount = (GtaHomeItemCount + GtaHomePageSize - 1) / GtaHomePageSize,
 };
 /* Gameplay guide text is stored in escaped TSV assets, not in the FAP image. */
-#define GTA_GUIDE_ASSET             "guide_sections.tsv"
-#define GTA_WILDLIFE_ASSET          "wildlife.tsv"
-#define GTA_GUIDE_TOPICS_PER_MENU   32u
-#define GTA_GUIDE_MAX_WILDLIFE_PAGE 16u
-#define GTA_GUIDE_MAX_PAGE_BYTES    4096u
-#define GTA_GUIDE_TITLE_MAX         64u
+#define GTA_GUIDE_ASSET           "guide_sections.tsv"
+#define GTA_GUIDE_TOPICS_PER_MENU 32u
+#define GTA_GUIDE_MAX_PAGE_BYTES  4096u
+#define GTA_GUIDE_TITLE_MAX       64u
 
 typedef struct {
     size_t selected;
@@ -154,7 +158,10 @@ typedef struct {
     uint32_t guide_selection;
     size_t guide_count;
     size_t guide_page;
-    bool guide_glitches;
+    GtaGuideKind guide_kind;
+    bool patched_from_glitches;
+    uint32_t patched_parent_selection;
+    size_t patched_parent_page;
     GtaScreen companion_back;
     const GtaExploreSection* explore_group;
     GtaListMode list_mode;
@@ -170,6 +177,26 @@ typedef struct {
     uint8_t safe_category; /* 0=all; 1..4 correspond to GtaSafeKind+1 */
     GtaDispatchRegion dispatch_region;
 } GtaApp;
+static const char* gta_guide_asset(GtaGuideKind kind) {
+    switch(kind) {
+    case GuidePatched:
+        return "guide_patched.tsv";
+    case GuideGlitches:
+        return GTA_GLITCH_ASSET;
+    default:
+        return GTA_GUIDE_ASSET;
+    }
+}
+static const char* gta_guide_title(GtaGuideKind kind) {
+    switch(kind) {
+    case GuidePatched:
+        return "Patched Exploits";
+    case GuideGlitches:
+        return "Glitches";
+    default:
+        return "Quick Guide";
+    }
+}
 static const char* gta_sequence(const GtaApp* app, const GtaCheat* cheat) {
     return app->xbox ? cheat->xbox : cheat->ps5;
 }
@@ -497,7 +524,7 @@ static void gta_show_menu(GtaApp* app, GtaScreen screen) {
     if(screen == ScreenGuide) {
         Storage* storage = furi_record_open(RECORD_STORAGE);
         GtaRecord row = {0};
-        const char* asset = app->guide_glitches ? GTA_GLITCH_ASSET : GTA_GUIDE_ASSET;
+        const char* asset = gta_guide_asset(app->guide_kind);
         app->guide_count = gta_record_count(storage, asset);
         /* Keep the SD row index, but allocate only one bounded menu of labels. */
         const size_t pages =
@@ -507,7 +534,7 @@ static void gta_show_menu(GtaApp* app, GtaScreen screen) {
             label,
             sizeof(label),
             "%s %zu/%zu",
-            app->guide_glitches ? "Glitches" : "Quick Guide",
+            gta_guide_title(app->guide_kind),
             app->guide_page + 1u,
             pages);
         submenu_set_header(app->menu, label);
@@ -566,9 +593,10 @@ static void gta_show_menu(GtaApp* app, GtaScreen screen) {
             submenu_set_selected_item(app->menu, app->safe_list_selection);
     } else if(screen == ScreenStandouts) {
         submenu_set_header(app->menu, "Standout Vehicles");
-        gta_item(app, "All Standout Vehicles", ItemStandoutRow);
+        gta_item(app, "All Named Standouts", ItemStandoutRow);
         for(size_t i = 0; i < GTA_STANDOUT_CATEGORY_COUNT; ++i)
             gta_item(app, gta_standout_categories[i].title, ItemStandoutRow + 1u + i);
+        gta_item(app, "Other Vehicle Pickups", ItemStandoutRow + GTA_STANDOUT_PICKUP_VIEW);
         submenu_set_selected_item(app->menu, app->standout_selection);
     } else if(screen == ScreenCollections || screen == ScreenCollectionGroup) {
         const bool root = screen == ScreenCollections;
@@ -617,6 +645,7 @@ static void gta_show_menu(GtaApp* app, GtaScreen screen) {
         snprintf(label, sizeof(label), "Unverified codes (%zu)", gta_unverified_count);
         gta_item(app, label, ItemUnverified);
         gta_item(app, "Quick guide / warnings", ItemGuide);
+        gta_item(app, "Patched Exploits", ItemPatched);
         submenu_set_selected_item(app->menu, app->category_selection);
     } else if(screen == ScreenList) {
         const bool unverified = app->list_mode == ListUnverified;
@@ -774,35 +803,36 @@ static void gta_detail(GtaApp* app, const GtaCheat* cheat, const GtaScreenshotCo
     gta_show_text(app, ScreenDetail);
     gta_catalog_release();
 }
-static void gta_guide(GtaApp* app, bool glitches) {
+static void gta_guide(GtaApp* app, GtaGuideKind kind) {
     app->guide_back = app->screen;
-    app->guide_glitches = glitches;
+    app->patched_from_glitches = false;
+    app->guide_kind = kind;
     app->guide_selection = ItemGuideSection;
     app->guide_page = 0;
     gta_show_menu(app, ScreenGuide);
-}
-
-/* Range fields address zero-based wildlife rows, not progress IDs. */
-static bool gta_guide_number(const char* field, size_t* value) {
-    if(!*field) return false;
-    size_t n = 0;
-    while(*field) {
-        if(*field < '0' || *field > '9' || n > GTA_CATALOG_MAX_ROWS / 10u) return false;
-        n = n * 10u + (size_t)(*field++ - '0');
-        if(n > GTA_CATALOG_MAX_ROWS) return false;
-    }
-    *value = n;
-    return true;
 }
 
 static void gta_guide_detail(GtaApp* app, size_t index) {
     if(index >= app->guide_count) return;
     Storage* storage = furi_record_open(RECORD_STORAGE);
     GtaRecord row = {0};
-    const char* asset = app->guide_glitches ? GTA_GLITCH_ASSET : GTA_GUIDE_ASSET;
+    const char* asset = gta_guide_asset(app->guide_kind);
     bool ok = gta_record_read(storage, asset, index, 5, &row) && *row.field[0] &&
               strlen(row.field[0]) < GTA_GUIDE_TITLE_MAX;
-    if(ok && app->guide_glitches && !strcmp(row.field[1], GTA_GUIDE_MONEY_MAP_MODE)) {
+    if(ok && app->guide_kind == GuideGlitches && !strcmp(row.field[1], "patched_menu")) {
+        gta_record_clear(&row);
+        gta_record_index_release();
+        furi_record_close(RECORD_STORAGE);
+        app->patched_from_glitches = true;
+        app->patched_parent_selection = app->guide_selection;
+        app->patched_parent_page = app->guide_page;
+        app->guide_kind = GuidePatched;
+        app->guide_selection = ItemGuideSection;
+        app->guide_page = 0;
+        gta_show_menu(app, ScreenGuide);
+        return;
+    }
+    if(ok && app->guide_kind == GuideGlitches && !strcmp(row.field[1], GTA_GUIDE_MONEY_MAP_MODE)) {
         gta_record_clear(&row);
         gta_record_index_release();
         furi_record_close(RECORD_STORAGE);
@@ -825,30 +855,6 @@ static void gta_guide_detail(GtaApp* app, size_t index) {
     if(ok) furi_string_cat_printf(app->content, "%s\n\n", page_title);
     if(ok && !strcmp(row.field[1], "text")) {
         furi_string_cat_printf(app->content, "%s", row.field[2]);
-    } else if(ok && !strcmp(row.field[1], "wildlife")) {
-        size_t first = 0, count = 0;
-        ok = gta_guide_number(row.field[3], &first) && gta_guide_number(row.field[4], &count) &&
-             count && count <= GTA_GUIDE_MAX_WILDLIFE_PAGE;
-        if(ok) furi_string_cat_printf(app->content, "%s", row.field[2]);
-        /* Keep only one decoded record and the current page in RAM. */
-        gta_record_clear(&row);
-        if(ok) {
-            size_t total = gta_record_count(storage, GTA_WILDLIFE_ASSET);
-            ok = first < total && count <= total - first;
-        }
-        for(size_t i = 0; ok && i < count; ++i) {
-            ok = gta_record_read(storage, GTA_WILDLIFE_ASSET, first + i, 3, &row) &&
-                 !strcmp(row.field[0], page_title) && *row.field[1];
-            if(ok) {
-                size_t extra = strlen(row.field[1]) + strlen(row.field[2]) + 3u;
-                ok = extra <= GTA_GUIDE_MAX_PAGE_BYTES - page_bytes;
-                if(ok) {
-                    furi_string_cat_printf(app->content, "\n\n%s\n%s", row.field[1], row.field[2]);
-                    page_bytes += extra;
-                }
-            }
-            gta_record_clear(&row);
-        }
     } else if(ok && !strcmp(row.field[1], "progress")) {
         furi_string_cat_printf(app->content, "Companion v" FAP_VERSION);
         size_t total_items = 0;
@@ -979,13 +985,13 @@ static bool gta_event(void* context, uint32_t event) {
     if(app->screen == ScreenCompanion) return gta_companion_custom_event(app->companion, event);
     if(app->screen == ScreenHome) {
         if(event == ItemGlitches) {
-            gta_guide(app, true);
+            gta_guide(app, GuideGlitches);
         } else if(event == ItemSafeCodes) {
             gta_show_menu(app, ScreenSafeCategories);
         } else if(event == ItemSecretMissions) {
             gta_show_menu(app, ScreenSecretList);
         } else if(event == ItemGuide) {
-            gta_guide(app, false);
+            gta_guide(app, GuideQuick);
         } else if(event == ItemPs5 || event == ItemXbox) {
             app->xbox = event == ItemXbox;
             app->category_selection = ItemPublished;
@@ -1086,7 +1092,7 @@ static bool gta_event(void* context, uint32_t event) {
         gta_companion_open_dispatch(app->companion, app->dispatch_region);
         gta_release_unused(app, ViewCollectionDetail);
     } else if(app->screen == ScreenStandouts) {
-        if(event < ItemStandoutRow || event - ItemStandoutRow > GTA_STANDOUT_CATEGORY_COUNT)
+        if(event < ItemStandoutRow || event - ItemStandoutRow > GTA_STANDOUT_PICKUP_VIEW)
             return false;
         app->standout_selection = event;
         app->companion_back = ScreenStandouts;
@@ -1119,8 +1125,10 @@ static bool gta_event(void* context, uint32_t event) {
         }
     } else if(app->screen == ScreenCategories) {
         app->category_selection = event;
-        if(event == ItemGuide) {
-            gta_guide(app, false);
+        if(event == ItemPatched) {
+            gta_guide(app, GuidePatched);
+        } else if(event == ItemGuide) {
+            gta_guide(app, GuideQuick);
         } else if(
             event == ItemPublished || event == ItemAll || event == ItemUnverified ||
             (event >= ItemRow && event - ItemRow < gta_cheat_count)) {
@@ -1188,7 +1196,15 @@ static bool gta_back(void* context) {
         gta_show_menu(app, ScreenGuide);
         break;
     case ScreenGuide:
-        gta_show_menu(app, app->guide_back);
+        if(app->guide_kind == GuidePatched && app->patched_from_glitches) {
+            app->patched_from_glitches = false;
+            app->guide_kind = GuideGlitches;
+            app->guide_selection = app->patched_parent_selection;
+            app->guide_page = app->patched_parent_page;
+            gta_show_menu(app, ScreenGuide);
+        } else {
+            gta_show_menu(app, app->guide_back);
+        }
         break;
     case ScreenCompanion:
         if(!gta_companion_back(app->companion)) {

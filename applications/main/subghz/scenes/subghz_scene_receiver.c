@@ -321,6 +321,8 @@ void subghz_scene_receiver_on_enter(void* context) {
     FuriString* item_name = furi_string_alloc();
     FuriString* item_time = furi_string_alloc();
 
+    // The same restart as before, with the worker stopped before changing the preset.
+    subghz_txrx_stop(subghz->txrx);
     if(subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateIDLE) {
         subghz_txrx_set_preset_internal(
             subghz->txrx,
@@ -337,6 +339,24 @@ void subghz_scene_receiver_on_enter(void* context) {
         subghz_history_reset(history);
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateStart);
         subghz->idx_menu_chosen = 0;
+    } else {
+        // Restore the configured Read frequency and modulation when returning to the list.
+        SubGhzSetting* setting = subghz_txrx_get_setting(subghz->txrx);
+        const char* preset_name =
+            subghz_setting_get_preset_name(setting, subghz->last_settings->preset_index);
+        uint8_t* preset_data =
+            subghz_setting_get_preset_data(setting, subghz->last_settings->preset_index);
+        size_t preset_data_size =
+            subghz_setting_get_preset_data_size(setting, subghz->last_settings->preset_index);
+        subghz_txrx_set_tx_power(preset_data, preset_data_size, subghz->tx_power);
+        subghz_txrx_set_preset(
+            subghz->txrx,
+            preset_name,
+            subghz->last_settings->frequency,
+            NAN,
+            NAN,
+            preset_data,
+            preset_data_size);
     }
 
     subghz_view_receiver_set_mode(subghz->subghz_receiver, SubGhzViewReceiverModeLive);
@@ -414,16 +434,22 @@ void subghz_scene_receiver_on_enter(void* context) {
         subghz->repeater_bin_raw_was_off = false;
     }
 
-    subghz_txrx_rx_start(subghz->txrx);
-
-    //this scene is re-entered every time a scene on top of it is closed, and RX is
-    //restarted from scratch above - drop whatever the decoders were in the middle of
-    //when RX went down
+    // Reset the decoders before the restarted worker can feed them.
     subghz_receiver_reset(subghz_txrx_get_receiver(subghz->txrx));
-
-    //to use a universal decoder, we are looking for a link to it
     furi_check(
         subghz_txrx_load_decoder_by_name_protocol(subghz->txrx, SUBGHZ_PROTOCOL_BIN_RAW_NAME));
+    SubGhzProtocolDecoderBinRAW* bin_raw =
+        (SubGhzProtocolDecoderBinRAW*)subghz_txrx_get_decoder(subghz->txrx);
+    if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW)) {
+        if(!subghz_protocol_decoder_bin_raw_take_capture(bin_raw)) {
+            notification_message(subghz->notifications, &sequence_blink_red_100);
+            notification_message(subghz->notifications, &sequence_double_vibro);
+        }
+    } else if(!subghz->last_settings->delete_old_signals) {
+        // Keep the allocation when recycling history, since the heap may fill its slot.
+        subghz_protocol_decoder_bin_raw_free_capture(bin_raw);
+    }
+    subghz_txrx_rx_start(subghz->txrx);
 
     // RX is running again by now, and the bar is worked out from the history
     furi_mutex_acquire(subghz->history_mutex, FuriWaitForever);

@@ -17,6 +17,7 @@
 //change very carefully, RAM ends at the most inopportune moment
 #define BIN_RAW_BUF_RAW_SIZE  2048
 #define BIN_RAW_BUF_DATA_SIZE 512
+#define BIN_RAW_UPLOAD_SIZE   (BIN_RAW_BUF_DATA_SIZE * 5)
 
 #define BIN_RAW_THRESHOLD_RSSI     -85.0f
 #define BIN_RAW_DELTA_RSSI         7.0f
@@ -25,10 +26,12 @@
 #define BIN_RAW_BUF_MIN_DATA_COUNT 128
 #define BIN_RAW_MAX_MARKUP_COUNT   20
 
-// Allocate capture buffers only when BinRAW is used. RM keeps its existing
-// BIN_RAW_BUF_RAW_SIZE; allow for both buffers plus the upstream allocator slack.
+// RM keeps its existing capture size. Allow for both buffers and allocator slack.
 #define BIN_RAW_BUF_MIN_FREE_BLOCK \
     (BIN_RAW_BUF_RAW_SIZE * (sizeof(int32_t) + sizeof(uint8_t)) + 256U)
+// Match SUBGHZ_HISTORY_RESERVE_ITEM in the Sub-GHz app.
+#define BIN_RAW_BUF_HEAP_LEFT 6144U
+#define BIN_RAW_BUF_OVERHEAD  8U
 
 //#define BIN_RAW_DEBUG
 
@@ -153,9 +156,9 @@ void* subghz_protocol_encoder_bin_raw_alloc(SubGhzEnvironment* environment) {
     instance->generic.protocol_name = instance->base.protocol->name;
 
     instance->encoder.repeat = 3;
-    instance->encoder.size_upload = BIN_RAW_BUF_DATA_SIZE * 5;
-    instance->encoder.upload = malloc(instance->encoder.size_upload * sizeof(LevelDuration));
-    instance->data = malloc(instance->encoder.size_upload * sizeof(uint8_t));
+    instance->encoder.size_upload = BIN_RAW_UPLOAD_SIZE;
+    instance->encoder.upload = malloc(BIN_RAW_UPLOAD_SIZE * sizeof(LevelDuration));
+    instance->data = malloc(BIN_RAW_UPLOAD_SIZE * sizeof(uint8_t));
     memset(instance->data_markup, 0x00, BIN_RAW_MAX_MARKUP_COUNT * sizeof(BinRAW_Markup));
     instance->encoder.is_running = false;
     return instance;
@@ -172,7 +175,7 @@ void subghz_protocol_encoder_bin_raw_free(void* context) {
 /**
  * Generating an upload from data.
  * @param instance Pointer to a SubGhzProtocolEncoderBinRAW instance
- * @return true Always; this encoder has no failure path
+ * @return true if the upload fits in the buffer
  */
 static bool subghz_protocol_encoder_bin_raw_get_upload(SubGhzProtocolEncoderBinRAW* instance) {
     furi_assert(instance);
@@ -218,11 +221,26 @@ static bool subghz_protocol_encoder_bin_raw_get_upload(SubGhzProtocolEncoderBinR
     bin_raw_debug_tag(
         TAG, "Maximum levels encoded in upload %zu\r\n", instance->encoder.size_upload);
 #endif
+    // One upload entry per run of equal bits: a crafted file can need more than fit
+    size_t level_count = 1;
+    for(uint16_t y = 1; y < ind; y++) {
+        if(subghz_protocol_blocks_get_bit_array(instance->data, y) !=
+           subghz_protocol_blocks_get_bit_array(instance->data, y - 1)) {
+            level_count++;
+        }
+    }
+    if(level_count > BIN_RAW_UPLOAD_SIZE) {
+        FURI_LOG_E(TAG, "Signal does not fit the upload buffer");
+        return false;
+    }
+
+    // size_upload holds the length of the previous upload, the buffer is always BIN_RAW_UPLOAD_SIZE
+    instance->encoder.front = 0;
     instance->encoder.size_upload = subghz_protocol_blocks_get_upload_from_bit_array(
         instance->data,
         ind,
         instance->encoder.upload,
-        instance->encoder.size_upload,
+        BIN_RAW_UPLOAD_SIZE,
         instance->te,
         SubGhzProtocolBlockAlignBitLeft);
 
@@ -264,6 +282,7 @@ SubGhzProtocolStatus
         uint16_t byte_bias = 0;
         uint16_t byte_count = 0;
         memset(instance->data_markup, 0x00, BIN_RAW_MAX_MARKUP_COUNT * sizeof(BinRAW_Markup));
+        res = SubGhzProtocolStatusOk;
         while(flipper_format_read_uint32(flipper_format, "Bit_RAW", (uint32_t*)&temp_data, 1)) {
             if(ind >= BIN_RAW_MAX_MARKUP_COUNT) {
                 FURI_LOG_E(TAG, "Markup overflow");
@@ -293,6 +312,8 @@ SubGhzProtocolStatus
             }
             ind++;
         }
+        // The breaks above only leave the loop: fail the load, do not keep a part of the signal
+        if(res != SubGhzProtocolStatusOk) break;
 
 #ifdef BIN_RAW_DEBUG
         uint16_t i = 0;
@@ -367,14 +388,30 @@ void subghz_protocol_decoder_bin_raw_reset(void* context) {
 #endif
 }
 
-static bool subghz_protocol_decoder_bin_raw_buffers(SubGhzProtocolDecoderBinRAW* instance) {
-    if(instance->data_raw != NULL) return true;
-    if(memmgr_heap_get_max_free_block() < BIN_RAW_BUF_MIN_FREE_BLOCK) {
+void subghz_protocol_decoder_bin_raw_free_capture(SubGhzProtocolDecoderBinRAW* instance) {
+    furi_assert(instance);
+    instance->decoder.parser_step = BinRAWDecoderStepNoParse;
+    instance->data_raw_ind = 0;
+    free(instance->data_raw);
+    instance->data_raw = NULL;
+}
+
+bool subghz_protocol_decoder_bin_raw_take_capture(SubGhzProtocolDecoderBinRAW* instance) {
+    furi_assert(instance);
+    if(instance->data_raw) return true;
+    const bool need_data = instance->data == NULL;
+    size_t need = BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t) + BIN_RAW_BUF_OVERHEAD;
+    if(need_data) need += BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t) + BIN_RAW_BUF_OVERHEAD;
+    const size_t block = need_data ? BIN_RAW_BUF_MIN_FREE_BLOCK : need;
+    if((memmgr_get_free_heap() < need + BIN_RAW_BUF_HEAP_LEFT) ||
+       (memmgr_heap_get_max_free_block() < block)) {
         FURI_LOG_W(TAG, "Not enough free heap for the capture buffers");
         return false;
     }
     instance->data_raw = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t));
-    instance->data = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
+    if(need_data) {
+        instance->data = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
+    }
     return true;
 }
 
@@ -887,7 +924,11 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
 
         bin_raw_debug("%ld %ld :", (int32_t)rssi, (int32_t)instance->adaptive_threshold_rssi);
         if(rssi > (instance->adaptive_threshold_rssi + BIN_RAW_DELTA_RSSI)) {
-            if(!subghz_protocol_decoder_bin_raw_buffers(instance)) break;
+            if(!subghz_protocol_decoder_bin_raw_take_capture(instance)) {
+                // Retry on the next signal rather than every tick of this one.
+                instance->decoder.parser_step = BinRAWDecoderStepNoParse;
+                break;
+            }
             instance->data_raw_ind = 0;
             memset(instance->data_raw, 0x00, BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t));
             memset(instance->data, 0x00, BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
@@ -1002,6 +1043,7 @@ SubGhzProtocolStatus subghz_protocol_decoder_bin_raw_serialize(
             break;
         }
 
+        res = SubGhzProtocolStatusOk;
         uint16_t i = 0;
         while((i < BIN_RAW_MAX_MARKUP_COUNT) && (instance->data_markup[i].bit_count != 0)) {
             temp = instance->data_markup[i].bit_count;
@@ -1021,8 +1063,8 @@ SubGhzProtocolStatus subghz_protocol_decoder_bin_raw_serialize(
             }
             i++;
         }
-
-        res = SubGhzProtocolStatusOk;
+        // The breaks above only leave the loop: report the failed write
+        if(res != SubGhzProtocolStatusOk) break;
     } while(false);
     return res;
 }
@@ -1035,9 +1077,14 @@ SubGhzProtocolStatus
     SubGhzProtocolStatus res = SubGhzProtocolStatusError;
     uint32_t temp_data = 0;
 
-    if(!subghz_protocol_decoder_bin_raw_buffers(instance)) {
-        return SubGhzProtocolStatusErrorParserOthers;
+    // Stored records need decoded bytes, but do not need the live pulse buffer.
+    if(!instance->data) {
+        if(memmgr_heap_get_max_free_block() < BIN_RAW_BUF_RAW_SIZE + 256U) {
+            return SubGhzProtocolStatusErrorParserOthers;
+        }
+        instance->data = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
     }
+    memset(instance->data, 0, BIN_RAW_BUF_DATA_SIZE);
 
     do {
         if(!flipper_format_rewind(flipper_format)) {
@@ -1062,39 +1109,29 @@ SubGhzProtocolStatus
         temp_data = 0;
         uint16_t ind = 0;
         uint16_t byte_bias = 0;
-        uint16_t byte_count = 0;
         memset(instance->data_markup, 0x00, BIN_RAW_MAX_MARKUP_COUNT * sizeof(BinRAW_Markup));
         while(flipper_format_read_uint32(flipper_format, "Bit_RAW", (uint32_t*)&temp_data, 1)) {
             if(ind >= BIN_RAW_MAX_MARKUP_COUNT) {
                 FURI_LOG_E(TAG, "Markup overflow");
-                res = SubGhzProtocolStatusErrorParserOthers;
-                break;
+                return SubGhzProtocolStatusErrorParserOthers;
             }
-            byte_count += subghz_protocol_bin_raw_get_full_byte(temp_data);
-            if(byte_count > BIN_RAW_BUF_DATA_SIZE) {
-                FURI_LOG_E(TAG, "Receive buffer overflow");
-                res = SubGhzProtocolStatusErrorParserOthers;
-                break;
+            if(temp_data == 0 || temp_data > (BIN_RAW_BUF_DATA_SIZE - byte_bias) * 8U) {
+                FURI_LOG_E(TAG, "Invalid markup size");
+                return SubGhzProtocolStatusErrorParserOthers;
             }
-
+            const uint16_t segment_bytes = subghz_protocol_bin_raw_get_full_byte(temp_data);
+            if(!flipper_format_read_hex(
+                   flipper_format, "Data_RAW", instance->data + byte_bias, segment_bytes)) {
+                FURI_LOG_E(TAG, "Missing Data_RAW");
+                return SubGhzProtocolStatusErrorParserOthers;
+            }
             instance->data_markup[ind].bit_count = temp_data;
             instance->data_markup[ind].byte_bias = byte_bias;
-            byte_bias += subghz_protocol_bin_raw_get_full_byte(temp_data);
-
-            if(!flipper_format_read_hex(
-                   flipper_format,
-                   "Data_RAW",
-                   instance->data + instance->data_markup[ind].byte_bias,
-                   subghz_protocol_bin_raw_get_full_byte(temp_data))) {
-                instance->data_markup[ind].bit_count = 0;
-                FURI_LOG_E(TAG, "Missing Data_RAW");
-                res = SubGhzProtocolStatusErrorParserOthers;
-                break;
-            }
+            byte_bias += segment_bytes;
             ind++;
         }
 
-        res = SubGhzProtocolStatusOk;
+        res = ind > 0 ? SubGhzProtocolStatusOk : SubGhzProtocolStatusErrorParserOthers;
     } while(0);
 
     return res;

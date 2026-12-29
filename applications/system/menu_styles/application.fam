@@ -1,5 +1,7 @@
 # Each appid must start with "menu_style_": fbt names the .fal after it, and Settings uses that
 # prefix to tell menu styles apart from every other loader plugin in the same directory.
+#
+# Not under services/loader: that is shared with the official firmware, these styles are not.
 
 App(
     appid="menu_style_ps4",
@@ -117,4 +119,31 @@ App(
     entry_point="menu_style_eurocorp_ep",
     requires=["loader"],
     sources=["eurocorp.c", "font.c"],
+)
+
+App(
+    appid="menu_style_compact_app_grid",
+    name="App Grid Compact",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="menu_style_compact_app_grid_ep",
+    requires=["loader"],
+    sources=["compact_app_grid.c"],
+)
+
+App(
+    appid="menu_style_app_grid_shelf",
+    name="App Grid Shelf",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="menu_style_app_grid_shelf_ep",
+    requires=["loader"],
+    sources=["app_grid_shelf.c"],
+)
+
+App(
+    appid="menu_style_snowfall",
+    name="Snowfall",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="menu_style_snowfall_ep",
+    requires=["loader"],
+    sources=["snowfall.c"],
 )

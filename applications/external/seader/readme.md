@@ -1,7 +1,7 @@
 # 🔐 Seader
 
 A [Flipper Zero](https://flipperzero.one/) application (aka "fap") 
-that read credential from HID: iClass, iClass SE, Desfire EV1/EV2, and Seos using a HID SAM and UART adapter.  Latest release on the [App Catalog](https://lab.flipper.net/apps/seader).
+that read credential from HID: iClass, iClass SE, Desfire EV1/EV2, Seos, and UHF (Monza 4QT) using a HID SAM and UART adapter. UHF also needs a board with an M100 module, like the Flippermeister, and a SAM that holds the UHF keys.  Latest release on the [App Catalog](https://lab.flipper.net/apps/seader).
 
 ## 🐬 Bugs
 
@@ -44,6 +44,68 @@ Optionally 3d print a [case designed by sean](https://www.printables.com/model/5
  * `git submodule update --init --recursive` to get dependencies
  * `ufbt` to build
  * `ufbt launch` to launch
+
+### To Build With More Logs
+
+`ufbt` builds print only errors. For more, build with a higher `SEADER_LOG_LEVEL`:
+
+| `SEADER_LOG_LEVEL` | Prints | Macro | Read with |
+|---|---|---|---|
+| `FuriLogLevelNone` | nothing | | |
+| `FuriLogLevelError` (`ufbt` default) | errors | `SEADER_LOG_E` | `log error` |
+| `FuriLogLevelWarn` | + warnings | `SEADER_LOG_W` | `log warn` |
+| `FuriLogLevelInfo` | + info | `SEADER_LOG_I` | `log info` |
+| `FuriLogLevelDebug` | + debug | `SEADER_LOG_D` | `log debug` |
+| `FuriLogLevelTrace` (`./fbt DEBUG=1` default) | + trace | `SEADER_LOG_T` | `log trace` |
+
+#### Same level for the whole app
+
+Build with the level as an option, e.g. Debug:
+
+```
+ufbt --extra-define=SEADER_LOG_LEVEL=FuriLogLevelDebug
+```
+
+#### A different level for each part
+
+`application.fam` defines Seader, five loadable plugins, and HardwareExerciser. Set a log level in each `App()` that needs one, then build with `ufbt`:
+
+```python
+App(
+    appid="seader",
+    ...
+    cdefines=[
+        "APP_SEADER",
+        ...
+        "SEADER_LOG_LEVEL=FuriLogLevelDebug",
+    ],
+    ...
+)
+
+App(
+    appid="plugin_wiegand",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="plugin_wiegand_ep",
+    cdefines=["SEADER_LOG_LEVEL=FuriLogLevelWarn"],
+    ...
+)
+
+App(
+    appid="plugin_hf",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="plugin_hf_ep",
+    cdefines=["SEADER_LOG_LEVEL=FuriLogLevelTrace"],
+    ...
+)
+```
+
+`...` stands for the lines already there, unchanged. An `App()` without the line keeps the `ufbt` default, errors only.
+
+Build with `SEADER_TRACE_LOG=1 ufbt` only when packet trace capture is needed. Trace logging is off in normal builds.
+
+#### Read the logs
+
+With the Flipper on USB, run `ufbt cli`, then the `log` command of the highest level you built (last column of the table), e.g. `log debug` after the `ufbt` example, `log trace` after the `application.fam` one.
 
 ### To Build ASN1 (if you change seader.asn1)
 

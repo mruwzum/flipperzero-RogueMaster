@@ -12,7 +12,7 @@ void uhf_scene_save_success_on_enter(void* context) {
 
     // Setup view
     Popup* popup = uhf_app->popup;
-    popup_set_icon(popup, 36, 5, &I_DolphinDone_80x58);
+    popup_set_icon(popup, 32, 5, &I_DolphinNice_96x59);
     popup_set_header(popup, "Saved!", 13, 22, AlignLeft, AlignBottom);
     popup_set_timeout(popup, 1500);
     popup_set_context(popup, uhf_app);
@@ -27,12 +27,14 @@ bool uhf_scene_save_success_on_event(void* context, SceneManagerEvent event) {
 
     if(event.type == SceneManagerEventTypeCustom) {
         if(event.event == UHFCustomEventViewExit) {
-            if(scene_manager_has_previous_scene(uhf_app->scene_manager, UHFSceneTagMenu)) {
-                consumed = scene_manager_search_and_switch_to_previous_scene(
-                    uhf_app->scene_manager, UHFSceneTagMenu);
-            } else {
-                consumed = scene_manager_search_and_switch_to_previous_scene(
-                    uhf_app->scene_manager, UHFSceneStart);
+            // return to wherever Save was chosen from
+            const uint32_t targets[] = {UHFSceneTagMenu, UHFSceneReadTagSuccess, UHFSceneStart};
+            for(size_t i = 0; i < COUNT_OF(targets); i++) {
+                if(scene_manager_has_previous_scene(uhf_app->scene_manager, targets[i])) {
+                    consumed = scene_manager_search_and_switch_to_previous_scene(
+                        uhf_app->scene_manager, targets[i]);
+                    break;
+                }
             }
         }
     }

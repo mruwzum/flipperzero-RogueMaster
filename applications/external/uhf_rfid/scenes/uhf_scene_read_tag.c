@@ -12,15 +12,27 @@ void uhf_scene_read_tag_on_enter(void* ctx) {
     UHFApp* uhf_app = ctx;
     dolphin_deed(DolphinDeedNfcRead);
 
+    bool selected = scene_manager_get_scene_state(uhf_app->scene_manager, UHFSceneReadTag) ==
+                    UHFReadModeSelected;
+
     // Setup view
     Popup* popup = uhf_app->popup;
-    popup_set_header(popup, "Detecting\n[UHF] RFID\nTag", 68, 30, AlignLeft, AlignTop);
+    popup_set_header(
+        popup,
+        selected ? "Reading\nSelected\nTag" : "Detecting\n[UHF] RFID\nTag",
+        68,
+        30,
+        AlignLeft,
+        AlignTop);
     popup_set_icon(popup, 0, 3, &I_RFIDDolphinReceive_97x61);
 
     // Start worker
     view_dispatcher_switch_to_view(uhf_app->view_dispatcher, UHFViewPopup);
     uhf_worker_start(
-        uhf_app->worker, UHFWorkerStateDetectSingle, uhf_read_tag_worker_callback, uhf_app);
+        uhf_app->worker,
+        selected ? UHFWorkerStateReadSelected : UHFWorkerStateDetectSingle,
+        uhf_read_tag_worker_callback,
+        uhf_app);
 
     uhf_blink_start(uhf_app);
 }
@@ -28,7 +40,10 @@ void uhf_scene_read_tag_on_enter(void* ctx) {
 bool uhf_scene_read_tag_on_event(void* ctx, SceneManagerEvent event) {
     UHFApp* uhf_app = ctx;
     bool consumed = false;
-    if(event.event == UHFCustomEventWorkerExit) {
+    if(event.type == SceneManagerEventTypeCustom && event.event == UHFCustomEventWorkerExit) {
+        // Notify here, not in the success scene, so returning to it stays quiet
+        dolphin_deed(DolphinDeedNfcReadSuccess);
+        notification_message(uhf_app->notifications, &sequence_success);
         scene_manager_next_scene(uhf_app->scene_manager, UHFSceneReadTagSuccess);
         consumed = true;
     }

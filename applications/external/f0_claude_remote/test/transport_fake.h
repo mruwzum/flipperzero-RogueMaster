@@ -7,7 +7,7 @@
 
 typedef struct {
     TransportKey key;
-    bool pressed;
+    bool down;
 } TransportFakeEvent;
 
 Transport* transport_fake_alloc(void);

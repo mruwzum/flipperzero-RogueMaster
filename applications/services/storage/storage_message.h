@@ -91,12 +91,6 @@ typedef struct {
 } SADataPath;
 
 typedef struct {
-    const char* old;
-    const char* new;
-    FuriThreadId thread_id;
-} SADataRename;
-
-typedef struct {
     File* file;
 } SADataFile;
 
@@ -128,7 +122,6 @@ typedef union {
 
     SADataFile file;
     SADataPath path;
-    SADataRename rename;
 
     SAInfo sdinfo;
 
@@ -178,6 +171,7 @@ typedef enum {
     StorageCommandVirtualMount,
     StorageCommandVirtualUnmount,
     StorageCommandVirtualQuit,
+    StorageCommandCommonRenameSafe,
 } StorageCommand;
 
 typedef struct {

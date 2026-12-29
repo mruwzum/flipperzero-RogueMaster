@@ -1,12 +1,14 @@
 #pragma once
 
+#include <assert.h>
+
 typedef enum {
     SubGhzCustomEventManagerNoSet = 0,
     SubGhzCustomEventManagerSet,
     SubGhzCustomEventManagerSetRAW,
 
-    //SubGhzCustomEvent
-    SubGhzCustomEventSceneDeleteSuccess = 100,
+    //SubGhzCustomEvent, above every SetType: the type menu sends those as events
+    SubGhzCustomEventSceneDeleteSuccess = 128,
     SubGhzCustomEventSceneDelete,
     SubGhzCustomEventSceneDeleteBack,
     SubGhzCustomEventSceneDeleteRAW,
@@ -76,11 +78,15 @@ typedef enum {
     SubGhzCustomEventByteInputDone,
     SubGhzCustomEventNumberInputDone,
     SubGhzCustomEventSceneSettingsMissing,
+    SubGhzCustomEventWheelInputDone,
+    SubGhzCustomEventSceneReceiverInfoPrev,
+    SubGhzCustomEventSceneReceiverInfoNext,
 } SubGhzCustomEvent;
 
 /* One entry per system, with no band in the name: Add Manually asks for the frequency and
    modulation in a scene of its own, where every system can pick out of one shared list. */
 typedef enum {
+    SetTypeAERF,
     SetTypeAllmatic,
     SetTypeAlutechAT4L,
     SetTypeAlutechAT4N,
@@ -97,6 +103,7 @@ typedef enum {
     SetTypeCameAtomo,
     SetTypeCAMESpace,
     SetTypeCAMETwee,
+    SetTypeCAMETwinFM,
     SetTypeCardinS449FM,
     SetTypeCenturion,
     SetTypeClemsa_Mutancode,
@@ -124,7 +131,9 @@ typedef enum {
     SetTypeGSN,
     SetTypeHCS101,
     SetTypeHollarm,
+    SetTypeHoltekHT6P20B,
     SetTypeHomeGate,
+    SetTypeHoneywell5834,
     SetTypeHormannEcoStar,
     SetTypeIronLogic,
     SetTypeIronLogicSmart,
@@ -140,6 +149,7 @@ typedef enum {
     SetTypeNiceMHouse,
     SetTypeMonarch,
     SetTypeMotorline,
+    SetTypeNeroRadio,
     SetTypeNiceFlo12bit,
     SetTypeNiceFlo24bit,
     SetTypeNiceFlorS,
@@ -151,7 +161,9 @@ typedef enum {
     SetTypeNordIce,
     SetTypeNormstahl,
     SetTypeNovoferm,
+    SetTypePecinin,
     SetTypePhantomHiland,
+    SetTypePPA,
     SetTypePrastel,
     SetTypePricenton,
     SetTypeProteco,
@@ -159,6 +171,8 @@ typedef enum {
     SetTypePujol_Vario,
     SetTypeReversRB2,
     SetTypeRoger,
+    SetTypeRosh,
+    SetTypeRossi,
     SetTypeSeav,
     SetTypeSecPlus_v1,
     SetTypeSecPlus_v2,
@@ -174,7 +188,10 @@ typedef enum {
     SetTypeWisniowski,
     SetTypeZKTeco,
     // SetTypeNeroSketch, //Deleted in OFW
-    // SetTypeNeroRadio, //Deleted in OFW
 
     SetTypeMAX,
 } SetType;
+
+_Static_assert(
+    (int)SetTypeMAX <= (int)SubGhzCustomEventSceneDeleteSuccess,
+    "A SetType has the value of a SubGhzCustomEvent");

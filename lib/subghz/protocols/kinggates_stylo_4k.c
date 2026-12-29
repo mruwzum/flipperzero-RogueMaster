@@ -134,26 +134,7 @@ static bool subghz_protocol_kinggates_stylo_4k_gen_data(
         FURI_LOG_D(TAG, "Button sucessfully changed to 0x%X", btn);
     }
 
-    // Check for OFEX (overflow experimental) mode
-    if(furi_hal_subghz_get_rolling_counter_mult() != -0x7FFFFFFF) {
-        // standart counter mode. PULL data from subghz_block_generic_global variables
-        if(!subghz_block_generic_global_counter_override_get(&instance->generic.cnt)) {
-            // if counter_override_get return FALSE then counter was not changed and we increase counter by standart mult value
-            if((instance->generic.cnt + furi_hal_subghz_get_rolling_counter_mult()) > 0xFFFF) {
-                instance->generic.cnt = 0;
-            } else {
-                instance->generic.cnt += furi_hal_subghz_get_rolling_counter_mult();
-            }
-        }
-    } else {
-        if((instance->generic.cnt + 0x1) > 0xFFFF) {
-            instance->generic.cnt = 0;
-        } else if(instance->generic.cnt >= 0x1 && instance->generic.cnt != 0xFFFE) {
-            instance->generic.cnt = 0xFFFE;
-        } else {
-            instance->generic.cnt++;
-        }
-    }
+    subghz_block_generic_step_counter(&instance->generic.cnt, 0xFFFF);
 
     // hop is encrypted part
     uint32_t hop = (uint64_t)btn << 28 | (((uint32_t)0x0C) << 24) |
@@ -319,14 +300,9 @@ SubGhzProtocolStatus subghz_protocol_encoder_kinggates_stylo_4k_deserialize(
             break;
         }
 
-        uint8_t key_data[sizeof(uint64_t)] = {0};
-        if(!flipper_format_read_hex(flipper_format, "Data", key_data, sizeof(uint64_t))) {
+        if(!subghz_block_generic_read_hex_u64(flipper_format, "Data", &instance->generic.data_2)) {
             FURI_LOG_E(TAG, "Missing Data");
             break;
-        }
-
-        for(uint8_t i = 0; i < sizeof(uint64_t); i++) {
-            instance->generic.data_2 = instance->generic.data_2 << 8 | key_data[i];
         }
 
         subghz_protocol_kinggates_stylo_4k_remote_controller(
@@ -339,18 +315,12 @@ SubGhzProtocolStatus subghz_protocol_encoder_kinggates_stylo_4k_deserialize(
             break;
         }
 
-        for(size_t i = 0; i < sizeof(uint64_t); i++) {
-            key_data[sizeof(uint64_t) - i - 1] = (instance->generic.data >> i * 8) & 0xFF;
-        }
-        if(!flipper_format_update_hex(flipper_format, "Key", key_data, sizeof(uint64_t))) {
+        if(!subghz_block_generic_update_hex_u64(flipper_format, "Key", instance->generic.data)) {
             FURI_LOG_E(TAG, "Unable to update Key");
             break;
         }
 
-        for(size_t i = 0; i < sizeof(uint64_t); i++) {
-            key_data[sizeof(uint64_t) - i - 1] = (instance->generic.data_2 >> i * 8) & 0xFF;
-        }
-        if(!flipper_format_update_hex(flipper_format, "Data", key_data, sizeof(uint64_t))) {
+        if(!subghz_block_generic_update_hex_u64(flipper_format, "Data", instance->generic.data_2)) {
             FURI_LOG_E(TAG, "Unable to update Data");
             break;
         }
@@ -550,15 +520,10 @@ SubGhzProtocolStatus subghz_protocol_decoder_kinggates_stylo_4k_deserialize(
             ret = SubGhzProtocolStatusErrorParserOthers;
             break;
         }
-        uint8_t key_data[sizeof(uint64_t)] = {0};
-        if(!flipper_format_read_hex(flipper_format, "Data", key_data, sizeof(uint64_t))) {
+        if(!subghz_block_generic_read_hex_u64(flipper_format, "Data", &instance->generic.data_2)) {
             FURI_LOG_E(TAG, "Missing Data");
             ret = SubGhzProtocolStatusErrorParserOthers;
             break;
-        }
-
-        for(uint8_t i = 0; i < sizeof(uint64_t); i++) {
-            instance->generic.data_2 = instance->generic.data_2 << 8 | key_data[i];
         }
     } while(false);
     return ret;

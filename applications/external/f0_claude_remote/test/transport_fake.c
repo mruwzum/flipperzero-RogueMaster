@@ -8,13 +8,14 @@
 struct Transport {
     TransportFakeEvent events[TRANSPORT_FAKE_EVENTS];
     size_t count;
+
     bool offered;
 };
 
-static void transport_fake_record(Transport* transport, TransportKey key, bool pressed) {
+static void transport_fake_record(Transport* transport, TransportKey key, bool down) {
     assert(transport->count < TRANSPORT_FAKE_EVENTS);
     transport->events[transport->count].key = key;
-    transport->events[transport->count].pressed = pressed;
+    transport->events[transport->count].down = down;
     transport->count++;
 }
 
@@ -23,6 +24,7 @@ Transport* transport_fake_alloc(void) {
     assert(transport);
     transport->count = 0;
     transport->offered = true;
+
     return transport;
 }
 
@@ -36,6 +38,7 @@ size_t transport_fake_count(const Transport* transport) {
 
 TransportFakeEvent transport_fake_event(const Transport* transport, size_t index) {
     assert(index < transport->count);
+
     return transport->events[index];
 }
 
@@ -43,11 +46,11 @@ bool transport_fake_offered(const Transport* transport) {
     return transport->offered;
 }
 
-void transport_press(Transport* transport, TransportKey key) {
+void transport_key_down(Transport* transport, TransportKey key) {
     transport_fake_record(transport, key, true);
 }
 
-void transport_release(Transport* transport, TransportKey key) {
+void transport_key_up(Transport* transport, TransportKey key) {
     transport_fake_record(transport, key, false);
 }
 

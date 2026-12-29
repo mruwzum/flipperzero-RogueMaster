@@ -13,15 +13,17 @@ mise run release 0.2
 It starts `release/0.2`,
 sets `fap_version` in `application.fam`,
 regenerates `CHANGELOG.md` with git-cliff,
-puts the release's section on top of `catalog/changelog.md`,
+puts the release's section on top of `.catalog/changelog.md`,
 builds the app, and commits the three files as `chore: release 0.2`.
 Then it finishes the branch, which tags `v0.2`,
 returns to `develop`,
 and pushes `main`, `develop` and `v0.2` to `origin` in one atomic push.
 The push of `main` publishes the site, through `.github/workflows/docs.yml`.
 
-It refuses a name other than the latest tag's `MINOR` plus one,
-a branch other than `develop`, and a worktree that is not clean.
+It refuses a name other than the latest tag's `MINOR` plus one or `MAJOR` plus one with `MINOR` at `0`, or `0.1` before the first,
+a branch other than `develop`, a worktree that is not clean,
+and an `asset/screenshot/` with no `.png`,
+as the Flipper Apps Catalog takes no app without a screenshot taken in qFlipper.
 A failure before the release commit undoes the run:
 the files restored, `develop` checked out, `release/0.2` deleted,
 so the fixed run is the same command.
@@ -68,7 +70,9 @@ A GitHub Release's notes are its own section alone:
 
 ```shell
 git checkout v0.2
-mise exec -- git-cliff --current --strip all
+mise exec -- git-cliff \
+    --current \
+    --strip all
 ```
 
 The `flipper-apps-catalog` job needs the owner's setup, once:
@@ -89,7 +93,8 @@ written whole by the release commit and never edited by hand.
 A release's section lists each Conventional Commit since the previous tag once, grouped by type,
 and leaves out merges, the release commit and `chore(openspec)` commits.
 
-`catalog/changelog.md` gains each release's section on top, from `catalog/cliff.toml`,
+`.catalog/changelog.md` gains each release's section on top, from `.catalog/cliff.toml`,
 and keeps the sections below as their releases wrote them; it is never edited by hand either.
-A section lists one line per `feat` or `fix` commit since the previous tag, ungrouped,
+A section lists one line per `feat` or `fix` commit since the previous tag that changes `src/`, ungrouped,
 and leaves out those scoped `release`, as the release machinery ships nothing in the app.
+With no such commit it reads `Internal changes only`.

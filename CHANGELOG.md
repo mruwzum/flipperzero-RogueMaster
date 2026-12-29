@@ -1,187 +1,90 @@
 ## Main changes
-- Current API: 88.27
-- Apps: Build tag (**29nov2026**) - **Check out more Apps updates and fixes by following** [this link](https://github.com/xMasterX/all-the-plugins/commits/dev)
-- SubGHz: **New protocol - BelKorn, 118 bits, rolling code with no encryption, 36-bit serial, with custom buttons and Add Manually** - (Korn, BelGate, Furniteh, Euro5 and other rebrands; the frame carries no manufacturer field, so they all read as `BelKorn`)
-- SubGHz: **New KeeLoq manufacturer - FAAC FIX, with `KL: FAAC FIX` in Add Manually and custom button support** (thanks @Anat01y)
-- SubGHz: **Alutech AT-4N: Add Manually `Alutech AT4L` (`0x1Dxxxxxx` prefix) and full smart clone packs in CounterMode 1 & 2** - Mode 1 uses a 3-press cycle (`0x0000` x4, `0x0001` x4, then `0xFFFE` x4 + `0xFFFF` x4 in one press for MCSW-3.3M); Mode 2 sends `0x0000..0x0005` (14 frames) in a single press while preserving the file counter
-- SubGHz: **The read list names the system a multi-system protocol decoded, instead of the protocol - CAME, Nice FloR-S, Faac SLH and KeeLoq**
-- SubGHz: **DEA Mio preserves the original remote's discriminator, shows it as `Ds:`, and asks for it in Advanced Add Manually**
-- SubGHz: **Stilmatic (R-Tech, Grow Swing and other rebrands) preserves the original remote's discriminator (12-bit by default, also covers 8/10-bit remotes), shows it as `Ds:`, and asks for it in Advanced Add Manually**
-- SubGHz: **Add Manually now has one entry per system, followed by a frequency/modulation picker listing the system's own frequencies first and every other one below**
-- SubGHz: **Advanced Add Manually asks for TE (Princeton, ZKTeco, FAAC TM) and guard time (Princeton, ZKTeco) where the protocol carries them**
-- SubGHz: **`More` on a saved RAW file now has an `Edit` entry that opens it straight in Sub-GHz RAW Edit and returns to Sub-GHz when you leave the editor** (by @Lechnio | PR #1221)
-- Apps: **Sub-GHz RAW Edit v2.0 ships with the firmware now** - no longer part of the extra pack; SD-backed editing with no length limit, Copy/Paste, Undo history, Decode and Locate (by [Lechnio](https://github.com/Lechnio/SubGHz-RAW-Edit))
-- Apps: **New app - SIM800, drives a SIM800 GSM module over GPIO UART: voice calls, SMS (including multipart & UCS2/Cyrillic), incoming SMS alerts, phonebook & SMS presets, inbox, USSD, DTMF, audio and power commands** - `Apps -> GPIO -> SIM800`, see [wiring and powering](/documentation/SIM800.md)
-- Archive: **New `Phone` tab for the SIM800 phonebook - a `.phone` entry opens straight in the app**
-- BadUSB: **New `DUCKY_LANG` script command - a script picks its own keyboard layout from `badusb/assets/layouts/<name>.kl`, instead of every script running on the one layout set in the app** (the native `.kl` map is ASCII only, and a missing or invalid name falls back to the built-in en-US) (by @ANTONiO-eagle | PR #1224 | Closes #1218)
-- JS: **New `usbdisk.createImage(path, size)` method to create empty disk images**
+- Current API: 88.43
+- Apps: Build tag (**25dec2026p2**) - **Check out more Apps updates and fixes by following** [this link](https://github.com/xMasterX/all-the-plugins/commits/dev)
+- iButton: **Fix some RW1990.1 blanks never getting written: Write ID stayed on "Writing ID" when the blank reset mid-write** (by @mishamyte | PR #1314, #1325 | Fixes #1143)
+- Main Menu: **Add optional Snowfall holiday style plugin with falling snow, twinkling garland, tree, gifts and app icons** (Settings > Main Menu > Style) (by @ANTONiO-eagle | PR #1315)
+- iButton: **Erase TM01x blanks locked as Cyfral or Metakom (Extra Actions > Erase TM01x)** (by @mishamyte | PR #1316, #1318, #1319, #1320)
+- iButton: **Write DS1990 keys onto Arctic Bear blanks** (by @mishamyte | PR #1317)
+- iButton: **Write Cyfral and Metakom keys onto RW057CM blanks, and Cyfral keys onto RW057C+ and RW23 blanks** (by @mishamyte | PR #1321, #1331)
+- iButton: **Write generic Dallas keys (unknown family codes) onto TM01x blanks** (by @mishamyte | PR #1322)
+- iButton: **Rework blank type handling, take only the memory a key needs, stop DS1996 reads and Write Copy from freezing the system, and never show the previous key as a new read** (by @mishamyte | PR #1325 | Closes #1324)
+- iButton: **Read Dallas keys that do not answer Search ROM** (by @mishamyte | PR #1328 | Fixes #1327)
+- Desktop: **Add three dolphin animations: door reader and Miata at the gate (levels 2-3), bolt thrown in the Zone (level 3)** (by @mishamyte | PR #1329)
+- NFC: **Fix EMV tags shorter than expected being read past their end** (by @Endika & @mishamyte | PR #1334)
+- NFC: **Fix endless EMV reads, an empty card shown when the first command fails, and transaction fields running together** (by @mishamyte | PR #1336 | Fixes #1335)
+- NFC: **Fix crashes on empty card replies and on saving some DESFire cards, DESFire cards opening with missing data after losing contact, and bank cards opening without a number when lost at the start of a read** (by @mishamyte | PR #1340 | Fixes #1337, #1338 & #1339)
+- NFC: **Show how many frames are missing from an emulation trace, also in its file name, and lose fewer of them on slow SD cards** (by @mishamyte | PR #1421 | Fixes #1417)
+- NFC: **Fix `nfc dump` in the CLI rebooting on bank cards and Texkom keys, and read the contents of DESFire record files** (by @mishamyte | PR #1347 | Fixes #1345 & #1346)
+- NFC: **Fix `nfc dump` in the CLI always failing on ISO15693 tags other than SLIX and showing no error when the file cannot be saved, small card files shown as saved when the SD card is full, and the app getting stuck after a failed save** (by @mishamyte | PR #1350 | Fixes #1348 & #1349)
+- Desktop: **Keep the built-in TV animation out of the draw while the SD card has animations for the current mood and level, so it is no longer mixed into custom playlists** (by @mishamyte | PR #1351 | Fixes #1264)
+- SubGHz: **Free 8 KB of RAM when Bin RAW is switched off in Read (unless old signals are deleted automatically), vibrate when Bin RAW is on but there is no memory to capture** (by @mishamyte | PR #1352 | Fixes #1323)
+- SubGHz: **Fix a possible crash when leaving Frequency Analyzer right after saving a frequency** (by @jtpydk5gyh-alt | PR #1342)
+- NFC: **Answer readers up to 19 us sooner in emulation, by dropping a chip read on every NFC event whose result was never used** (by @mishamyte | PR #1356 | Fixes #1279)
+- NFC: **Fix wrong frame durations and reader frame times in emulation traces of ISO15693 cards** (by @mishamyte | PR #1420 | Fixes #1416)
+- HID: **Vibrate once when USB Keyboard & Mouse or Bluetooth Remote fails to send a report** (by @jtpydk5gyh-alt | PR #1344)
+- HID: **Fix keys and mouse buttons staying pressed after Push To Talk and BadUSB, Push To Talk showing the wrong mute state, and wrong Bluetooth HID Information** (by @mishamyte | PR #1360 | Fixes #1357)
+- NFC: **Fix supported card parsers missing when another file, such as `.DS_Store`, is in their folder** (by @mishamyte | PR #1360 | Fixes #1358)
+- HID: **Mouse Jiggler and Mouse Jiggler Stealth: show "Waiting for Connection..." over USB too, and when the computer refuses the mouse** (by @mishamyte | PR #1361 | Closes #1157)
+- SubGHz: **Fix Read turning its Sound setting off when the speaker was busy, and a send from the mobile app reported as successful when there was no memory for it** (by @mishamyte | PR #1361 | Fixes #1354 & #1355)
+- NFC: **Fix `dump -p <protocol> -t 0` in the NFC CLI rebooting the Flipper** (by @mishamyte | PR #1361 | Fixes #1353)
+- Main Menu: **Fix Macintosh and 3D styles leaking memory each time the style is changed** (by @mishamyte | PR #1361 | Fixes #1359)
+- Apps: **`Remote Analyzer` - add option to save decoded keys as `.sub` files**
+- SubGHz: **Add dedicated AERF rolling-code protocol (69-bit KeeLoq HCS362, `433.92 MHz` `AM650`) with decode, TX and Add Manually support (Otros, Otros2, Collbaix, Hy-dom, Medva, Motorgate, Sabutom, Temp, VDS, or custom installer byte), replacing the generic KeeLoq AERF learning mode** (by @CamiAlfa & @xMasterX & @mishamyte | PR #1330, #1363 | Fixes #1362)
+- SubGHz: **Fix the counter moving 3 times when a signal with a Counter Mode is sent with another button (Alutech AT-4N mode 1 was stuck on one step)** (by @mishamyte | PR #1367 | Fixes #1364)
+- SubGHz: **Fix the Counter Mode of a Nice FloR-S file staying on for the next Nice file, which could desync that remote** (by @mishamyte | PR #1367 | Fixes #1366)
+- SubGHz: **Fix RAW Edit not opening AERF, Jarolift and KingGates Stylo4k files, and loading Beninca ARC files with a wrong signal** (by @mishamyte | PR #1367 | Fixes #1365)
+- SubGHz: **Add `311 MHz` to the default frequency list, for Allstar remotes** (by @mishamyte | PR #1367)
+- SubGHz: **Fix Edit Counter and Edit Button in Signal Settings writing wrong values: the old button or the one of the previous file came back, CAME Atomo got a wrong button, a Hay21 counter changed the serial, and the counter was ignored with `Counter Incr.` set to `OFEX`** (by @mishamyte | PR #1369 | Fixes #1368)
+- SubGHz: **Signal Settings refuses button `F` for BFT, Erreka, Dea Mio and Aprimatic: it is the programming button, and it replaced the rolling code in the file. An arrow key in Emulate still sends it** (by @mishamyte | PR #1369)
+- SubGHz: **Fix Emulate and the signal info after Decode RAW still sending after you leave them with a button held. Emulate could also save the arrow button to the file, or the programming frame of BFT and others over the rolling code. CLI and JS sends do not run forever anymore after the phone disconnected with its button held** (by @mishamyte | PR #1369)
+- SubGHz: **Rename AERF protocol to `HCS362` (Add Manually kept as `AERF`), show decrypted `Hop:` when decoded, display custom installer bytes as `AERF [XX]`, save `Manufacture` in `.sub` files, and strip the button nibble from `Fix` in Read list**
+- SubGHz: **Allow exiting SubGHz Emulate (Transmitter) with a short Back press as well as a long press**
+- SubGHz: **Use dedicated `{0x2, 0x4, 0x9, 0xD, 0xB}` custom button map for KeeLoq `NICE_Smilo`**
+- SubGHz: **Fix `subghz tx_from_file` in the CLI rebooting the Flipper when the file has a protocol the firmware does not know or can only receive (iDo)** (by @mishamyte | PR #1371)
+- SubGHz: **Fix 5V turning on and staying on once USB is unplugged, after `subghz tx_from_file` in the CLI failed with an external module** (by @mishamyte | PR #1371 | Fixes #1372)
+- SubGHz: **Fix a failed Send in Decode RAW starting to receive, which added live signals to the decoded list** (by @mishamyte | PR #1375 | Fixes #1373)
+- RFID: **Fix the T5577 app showing and setting a wrong bit rate for extended mode configurations, such as Keri** (by @mishamyte | PR #1375 | Fixes #1374)
+- SubGHz: **Add Manually: Honeywell 5834-4 alarm fob on `345 MHz`, one file per button (Arm Away, Arm Stay, Disarm, Panic), serials above `FFFFF` are refused** (by @mishamyte & @csptechnologies | PR #1376 & #1378 | Closes #1015)
+- RFID: **Read and Add Manually: HID Corporate 1000 48-bit cards (`Corp1000-48`), and facility code and card number of HID cards no longer cut in the middle of a number** (by @mishamyte | PR #1377 | Closes #1203)
+- NFC: **MIFARE Ultralight AES cards with Random ID: emulation shows a new ID at every power-up and hides the real UID and signature until authentication, and `Reveal Real UID` saves the real signature** (by @mishamyte | PR #1380 | Closes #1311)
+- SubGHz: **Fix Add Manually [Advanced] rebooting the Flipper on BelKorn when the serial is saved, and showing its serial in the wrong order** (by @mishamyte | PR #1382 | Fixes #1381)
+- SubGHz: **Fix Add Manually reversing the counter and the seed when you go Back and return to them** (by @mishamyte | PR #1384 | Fixes #1383)
+- NFC: **Free 480 bytes of flash in the MIFARE Ultralight reader** (by @mishamyte | PR #1385)
+- NFC: **Fix the NDEF parser hanging or rebooting on some tags, show Bluetooth tags of real devices with the MAC in the right order, texts with any language code, and sectors 17 to 39 of MIFARE Classic 4K** (by @mishamyte | PR #1387 | Fixes #1386)
+- NFC: **Fix wrong balances, dates, numbers and missing line breaks in the parsers of Troika, Social Moscow, ITSO, Clipper, Plantain, SZPPK, SevPPK, SKPPK, EMV and other cards, and reads outside the data in four of them** (by @mishamyte | PR #1389 | Fixes #1388)
+- NFC: **Show the brushing time of Philips Sonicare heads, fix wrong data in the parsers of Umarsh, Zolotaya Korona and CharlieCard, and stop the Umarsh and CSC parsers from claiming other cards** (by @mishamyte | PR #1391 | Fixes #1390)
+- NFC: **Read all sectors of Troika + Plantain (Podorozhnik) cards and show both halves instead of only the Troika one, and show the last digit of the Plantain number** (by @mishamyte | PR #1394 | Fixes #1393)
+- System: **Installing an update with the extra apps takes about 25% less time (4:42 instead of 6:14 on a SanDisk 32 GB card)** (by @mishamyte | PR #1392)
+- System: **Fix the retry after a failed SD card write losing the data on some cards** (by @mishamyte | PR #1392)
+- Settings: **Storage > Benchmark SD Card also checks the card: it writes 4 MB, reads it back and shows `OK`, `Slow mode` (the card cannot do fast writes) or an error** (by @mishamyte | PR #1392)
+- SubGHz: **Refuse a serial, button or counter that does not fit in the frame in Add Manually [Advanced], instead of saving a remote with other values** (by @mishamyte | PR #1396 | Fixes #1395)
+- JS: **Add the `rtc` module, so scripts can read the current date and time** (by @mishamyte | PR #1397 | Closes #1379)
+- JS: **Add the `rfid` and `ibutton` modules, so scripts can read, write, emulate and save RFID tags and iButton keys** (by @mishamyte | PR #1399 | Closes #906)
+- JS: **Fix reboots when infrared is sent while PWM runs on pin PA7, and when `pwmStop()` is called without a running PWM** (by @mishamyte | PR #1399)
+- iButton: **Fix a key reported as saved when the SD card is full** (by @mishamyte | PR #1399)
+- JS: **Add the `nfc` module, so scripts can read, emulate and save NFC cards** (by @mishamyte | PR #1400 | Closes #1398)
+- JS: **Fix scripts hanging when `subghz` is used while `spi` holds the bus** (by @mishamyte | PR #1400)
+- NFC: **Fix FeliCa Lite emulation answering block 0xA0 with memory outside the card data** (by @mishamyte | PR #1402 | Fixes #1401)
+- NFC: **Fix a reboot when a reader writes to an emulated FeliCa Lite card that has a reserved value in MC[2]** (by @mishamyte | PR #1404 | Fixes #1403)
+- NFC: **Fix reboots when a reader writes to the REG block of an emulated FeliCa Lite card with a 3-byte list element, or asks for the systems of an emulated card with 58 or more of them** (by @mishamyte | PR #1407 | Fixes #1405 & #1406)
+- NFC: **Fix emulated FeliCa Lite-S cards refusing correctly signed writes to all blocks except STATE** (by @mishamyte | PR #1409 | Fixes #1408)
+- NFC: **Calculate the MAC block (0x81) of emulated FeliCa Lite cards, so readers that log in with it accept them** (by @mishamyte | PR #1411 | Fixes #1410)
+- NFC: **Fix the time of encrypted MIFARE Classic replies in emulation traces, which was off by up to 370 fc, depending on the firmware build** (by @mishamyte | PR #1413 | Fixes #1412)
+- System: **Fix threads waking up to 1 ms late while an app runs. In NFC emulation this delayed about 1 in 300 replies and made some reads fail** (by @mishamyte | PR #1419 | Fixes #1415, Closes #1414)
+- NFC: **Merge the +Parity mode of Emu Trace into ON, which now keeps the reader's parity bits for MIFARE Classic, so a Proxmark3 can decode nested logins. Other cards no longer lose long reader frames, as they did in +Parity** (by @mishamyte | PR #1426 | Closes #1424)
+- NFC: **Emulated ISO15693 cards answer requests in 1-out-of-256 mode, and no longer miss requests of 8, 16, 24... bytes or when the NFC thread is late** (by @mishamyte | PR #1427 | Fixes #1422 & #1425)
+- OFW: LFRFID: add `AVID` protocol for AVID encrypted pet tags (read, emulate, T5577 write)
+- JS: **A failed `openFile()` or `readDirectory()` of the storage module no longer keeps the path locked until a reboot** (by @mishamyte | PR #1440)
+- System: **Deleting a folder no longer reboots the Flipper if a file in it cannot be deleted, and pasting a copied folder into itself no longer fills the SD card** (by @mishamyte | PR #1439 | Fixes #1436 & #1437)
+- System: **Renaming and moving files and folders is instant, works on a full SD card, keeps long file names and never deletes the file; copying files that do not fit fails with an error instead of leaving a cut copy** (by @mishamyte | PR #1435, #1440 | Fixes #1423 & #1438)
+- System: **Deleting a fragmented file on an exFAT SD card frees all of its space, and a large folder that still has files is no longer deleted as empty** (by @mishamyte | PR #1442 | Fixes #1441)
+- System: **Creating a folder inside a very large folder on an exFAT SD card no longer makes files in it disappear** (by @mishamyte | PR #1445 | Fixes #1444)
 ## Other changes
-- OFW: fix: resolve PVS-Studio warnings reported on dev
-- OFW: Fix BLE key storage callback lifetime across radio restarts
-- OFW: Fix BadUSB `MOUSESCROLL`/`MOUSEMOVE` reading past end of line without arguments
-- OFW: Storage CLI: stop `storage write` and `read_chunks` when the host closes the session
-- OFW: BLE HID service: only claim GATT writes to its own attributes
-- NFC: **Fix third-party NFC apps reading the wrong NTAG/Ultralight pages (Weebo "Wrong password" on every amiibo) - the Ultralight AES fields no longer sit in the middle of `MfUltralightData`**
-- NFC: **Fix Texkom reader crashing when the speaker / TIM16 bus is busy**
-- SubGHz: **Half-rate KeeLoq remotes now show their real manufacturer instead of `Crypt Key`, marked as `KL HR` in the read list and `66b HR` in signal info**
-- SubGHz: **Fix KeeLoq/KeeloqHR false positives on ~250us 66-bit remotes by tightening sync-gap bounds and validating bit period**
-- SubGHz: **Fix missing read list beep/buzz with `Delete old signals` on when memory or the list is full**
-- Remote Analyzer: **Drop BelGate (now a firmware Sub-GHz protocol) and list self-decoded protocols in `How to use`**
-- SubGHz: **Advanced Add Manually key field is now as long as the protocol's bits, instead of padding it with `00` to 8 bytes**
-- SubGHz: **`subghz rx`, `tx` and `tx_from_file` over the CLI work on the internal radio again, instead of stopping at `Device 0 failed to start`** (by @GodKimba | PR #1216 | Fixes #1215)
-- SubGHz: **Feron frames are verified against their checksum, instead of any 32 bits that fit the timings decoding as Feron** (by @Lechnio | PR #1219)
-- SubGHz: **A settings file from another firmware no longer hides whole groups of protocols in Read - only the bits the `Ignore` options own are kept from a saved `IgnoreFilter`** (by @Lechnio | PR #1220)
-- RFID: **Fix Gallagher writes to EM4305 being shifted by one bit, so the written tag did not read back** (by @Firat17aze | PR #1217)
-- SubGHz: **`Signal settings` and `Radio settings` ship as embedded `.fal` plugins, so their scenes are only resident while the page is open** (by @Lechnio | PR #1222)
-- SubGHz: **Two more frequencies in the default list - 317.0 and 336.1 MHz**
-- SubGHz: **Fix `Edit button` in Signal Settings not saving the new button to the file for static protocols**
-- JS: **Fix `subghz.isExternal()` reporting internal radio when an external CC1101 is connected**
-- GUI: **Fix TextInput writing past its buffer when drawing the cursor and mishandling 256+ character strings** (by @jeje77131 | PR #1239)
-- SubGHz: **Serialize receive history between the worker and GUI, and keep the open signal from being dropped when `Delete old signals` is on** (by @jeje77131 | PR #1240)
-- SubGHz: **Fix renaming a saved file with a 64+ character name dropping its `.sub` extension** (by @jeje77131 | PR #1242)
-- Furi: **`realloc()` copies only the old block when growing, and `calloc()` checks for overflow** (by @jeje77131 | PR #1243)
-- SubGHz: **Security+ 1.0 & 2.0: decode LiftMaster multi-protocol remotes (1.0 shortened start pulses; 2.0 ~1 ms lead-in burst with ~4.5 ms half-gaps) and fix Security+ 1.0 low-counter / odd-step emulation** (thanks @matzi667 | Fixes #1247)
+- System: **Expand random name generator with more words and themed pairs**
+- System: **Report a plugin folder that cannot be opened as an error, and skip plugins without an entry point instead of crashing on them** (by @jtpydk5gyh-alt | PR #1341)
+- System: **Text and byte input keep their own copy of the header, so apps and plugins can free theirs** (by @mishamyte | PR #1361 | Closes #1136)
+- SubGHz: **Share one counter step between 12 rolling-code protocols, which frees about 750 bytes of flash** (by @mishamyte | PR #1369)
+- Docs: **Add iButton blank compatibility and TM01x erase guide ([iButtonBlanks.md](https://github.com/DarkFlippers/unleashed-firmware/blob/dev/documentation/iButtonBlanks.md))** (by @mishamyte | PR #1333)
+- Docs: **`Allstar Firefly` also reads and sends Allstar remotes with an HT6026 chip, at about 311 MHz** (by @mishamyte | PR #1363 | Closes #1253)
+- OFW: Storage: expose each file's modification time in `FileInfo.mtime` (`stat`/`dir_read` and `storage stat`), and fix post-2038 timestamp overflow
 <br><br>
-
-----
-
-### Added:
-- Apps:
-  - Games: Checkers (by @H4W9)
-  - GPIO: CAN Commander (by @MatthewKuKanich)
-  - NFC:
-    - ISO 15693-3 NFC Writer (by @ch4istO)
-    - UL-C Bruteforce (by @noproto)
-    - UL-C Relay (by @noproto)
-    - ULCFkey (by @noproto)
-  - Sub-GHz: ProtoPirate (by @RocketGod-git & @xMasterX & @zero-mega et al.)
-  - Tools: Flipper Wedge (by @dangerous-tac0s)
-- Sub-GHz:
-  - UL: Add support for 42+ Keeloq based systems (with partial Add Manually support) (by @zero-mega, @xMasterX, ARF Team)
-  - UL: Cardin S449 protocol full support (64bit keeloq) (with Add manually, and all button codes) (use FSK12K modulation to read the remote) (by @xMasterX & @zero-mega)
-  - UL: Beninca ARC AES128 protocol full support (128bit dynamic) (with Add manually, and 2 button codes) (by @xMasterX & @zero-mega)
-  - UL: Jarolift protocol full support (72bit dynamic) (with Add manually, and all button codes) (by @xMasterX & d82k & Steffen (bastelbudenbuben de))
-  - UL: Treadmill37 protocol support (37bit static) (by @xMasterX)
-  - UL: Ditec GOL4 protocol (with programming mode, button switch, add manually) (by @xMasterX & @zero-mega)
-  - UL: KeyFinder protocol (24bit static) (by @xMasterX & @mishamyte)
-  - UL: Nord ICE protocol (33 bits, Static) (by @xMasterX)
-  - UL: Allstar Firefly 318ALD31K protocol (18 bits, Static) (by @jlaughter)
-  - UL: Add CAME TOP44FGN support in CAME TWEE protocol (by @xMasterX)
-  - UL: New modulation FSK with 12KHz deviation (by @xMasterX)
-  - UL: KingGates Stylo 4k Add manually and button switch support and refactoring of encoder (by @xMasterX)
-  - UL: Stilmatic (R-Tech) 12bit discr. fix & button 9 support (two buttons hold simulation) (mapped on arrow keys) (by @xMasterX)
-  - UL: Sommer last button code 0x6 support (mapped on arrow keys) (by @xMasterX)
-  - UL: V2 Phoenix (Phox) added 2 counter modes support (docs updated) (by @xMasterX)
-  - UL: Add 390MHz and 430.5MHz to default hopper list (6 elements like in OFW) (works well with Hopper RSSI level set for your enviroment) (by @xMasterX)
-  - UL: Add signals button editor and real remote simulation (full signal transmit with just one click) (by @Dmitry422)
-  - UL: KeeLoq add counter mode 7 (sends 7 signals increasing counter with 0x3333 steps) - may bypass counter on some receivers! (by @xMasterX)
-  - UL: TX Power setting (by @LeeroysHub)
-  - UL: Somfy Keytis button switch and Add Manually support (by @xMasterX)
-  - UL: Genius Echo/Bravo add 2 buttons hold simulation (0xB btn code) (by @xMasterX)
-  - UL: Add all 0x0s and all 0xFs KeeLoq MF codes for normal and simple learning (by @xMasterX)
-  - UL: Better support for CAME Atomo type remotes (TOPD4REN) (decode + button codes) (by @xMasterX & Roman)
-- NFC:
-  - Add Mifare Ultralight C Write Support (#524 by @haw8411)
-  - UL: Add ISO15693-3 and SLIX write-back support (by @DoniyorI)
-  - UL: Add new parsers SZPPK, SKPPK and SevPPK, upgrade Plantain parser, fix TwoCities parser (by @mxcdoam)
-- OFW PR 4343: RFID: Add Indala 224-bit (long format) protocol support (by @kuzaxak)
-- UL: JS: Add IR capabilities to the JS engine (by @LuisMayo)
-- FBT: Allow apps to specify custom cflags (by @WillyJL)
-- UL: Docs: Add [full list of supported SubGHz protocols](https://github.com/Next-Flip/Momentum-Firmware/blob/dev/documentation/SubGHzSupportedSystems.md) and their frequencies/modulations that can be used for reading remotes (by @xMasterX)
-UL: API: Add `canvas_get_buffer`, `canvas_get_buffer_size` to public API (by @xMasterX)
-
-### Updated:
-- Apps:
-  - XERO: MFKey: 4.1 with 40% faster key recovery, improved memory efficiency (by @dchristle), new SEN dictionary for 10x faster recovery (by @noproto)
-  - UL: Update Sub-GHz apps for FM12K modulation (by @xMasterX)
-  - UL: USB/BT Remote: PTT improvements (by @hryamzik)
-  - Ami Tool: Remove copyrighted names, write card fully using low level poller (by @Firefox2100)
-  - CAN Tools: Parity with DBC format, support importing DBC files (by @MatthewKuKanich)
-  - ESP Flasher: Bump Marauder 1.14.3 (by @justcallmekoko) FlipperHTTP 2.1.1 (by @jblanked) Blackmagic 0.1.2-rc (by @hedger), quick flash fix (by @xMasterX), advanced flashing mode (by @H4W9)
-  - ESP32 WiFi Marauder: Marauder 1.12.0 support (by @pfefferle), Marauder 1.10.0 support (by @justcallmekoko), Marauder 1.9.0 support (by @H4W9)
-  - FlipLibrary: Added Fahrenheit, current weather, and wind speed/direction (by @H4W9)
-  - FlipSocial: Autocomplete, keyboard improvements, explore and profile view enhancements, bugfixes (by @jblanked)
-  - FlipWeather: Added Fahrenheit, current weather, and wind speed/direction, custom location option (by @H4W9)
-  - Free Roam: Minimap, code optimization, ux improvements, online mode, option to hide/show player (by @jblanked)
-  - Flipper Blackhat: TUI command (by @o7-machinehum)
-  - Geometry Dash: Major refactor, bugfixes and performance improvements, rename from Geometry Flip (by @gooseprjkt)
-  - GhostESP: Many bugfixes, added Flock Detection, Flock List, and Stop Flock Detection commands (by @jaylikesbunda)
-  - HC-SR04 Distance Sensor: Option to change measure units (by @Tyl3rA)
-  - IconEdit: Save/Send animations, settings tab with canvas scale and cursor guides, bugfixes (by @rdefeo)
-  - INA2xx INA Meter: Fixed application freezing when the sensor is not connected (by @cepetr)
-  - KT0803 FM Transmitter: Many bugfixes (by @nixvio64)
-  - Lidar Emulator: Settings menu with external output and 5V power on support, separate thread for timing the infrared signal (by @ANTodorov)
-  - Lidar Emulator: Support external IR boards (by @ANTodorov)
-  - Metroflip: Bugfixes (by @baalpeteor2)
-  - NearbyFiles: GPS Baudrate selection, Ability to add GPS to file (by @xMasterX)
-  - NFC Login: Code refactor, bugfixes, renamed from NFC PC Login, restore BLE profile on app exit (by @Play2BReal)
-  - Passy: Bugfixes, Save advanced files as well (by @bettse)
-  - Picopass: Option to Create credential without a card (by @redteamlife), info screen improvements, allow Emulation of NRMAC dumped cards, Clean MKF option (by @bettse)
-  - Seader: SAM ATR3 support, better IFSC/IFSD handling, various improvements (by @bettse), reverse engineered U90 packet, SNMP support, multi-card selection, memory optimization, refactoring (by @cindersocket)
-  - Seos Compatible: Seos write support, various improvements (by @aaronjamt), support switching key sets (by @pcunning), code refactoring, various bugfixes (by @bettse)
-  - Sub-GHz Scheduler: Added new interval times, bugfixes and improvements (by @shalebridge)
-  - Tetris: Various bugfixes (by @Bricktech2000)
-  - Unitemp: Numerous improvements from @MLAB-project fork (by @MLAB-project), Many changes, new sensors and code refactoring in v2.0 (by @quen0n)
-  - Weebo: Cycle between .nfc files in the same directory (by @sethgregory), new figure IDs (by @Brickleberry19), bugfixes and refactoring (by @bettse)
-  - XRemote: Add dolphin xp and crash bugfix (by @teohumeau)
-  - Yatzee: Fix Full House calculation, improve code readability (by @zessx)
-- Sub-GHz:
-  - Sub-GHz app is now external on SD card, like on OFW (by @WillyJL)
-    - This was done to free some space on flash, which is always running out
-    - It means RAM consumption while using the Sub-GHz app has increased
-    - Usability remains mostly unaffected, our testing showed it can receive up to ~50 signals normally and ~10 signals with qFlipper / Flipper Mobile App connected
-    - You may experience some "out of memory" messages, this is inevitable as RAM eventually fragments and needs to be rearraged, simply resume as normal after the reboot
-  - Add Manually menu transparently refactored into a "separate app" for lower RAM usage, it is still accessed as before from Sub-GHz app (by @WillyJL)
-  - UL: Counter editor refactoring (by @Dmitry422)
-  - UL: Alutech AT-4N & Nice Flor S turbo speedup (by @Dmitry422)
-  - UL: Sommer fm2 in Add manually now uses FM12K modulation (Sommer without fm2 tag uses FM476) (try this if regular option doesn't work for you) (by @xMasterX)
-  - UL: Replaced Cars ignore option with Revers RB2 protocol ignore option (by @xMasterX)
-  - UL: Improve docs on low level code (by @Dmitry422)
-  - UL: KeeLoq display decrypted `Hop` instead of showing encrypted as is (encrypted non byte reversed hop is still displayed in `Key` field) (by @xMasterX)
-  - UL: BFT KeeLoq try decoding with zero seed too (by @xMasterX)
-  - UL: KeeLoq display BFT programming mode TX (when arrow button is held) (by @xMasterX)
-  - UL: Signal Settings Improvements (by @Dmitry422)
-  - UL: KeeLoq change delta size (by @xMasterX)
-- Archive: Support opening and pinning ProtoPirate files from Archive (#510 by @LeeroysHub)
-- Display: Extend lcd contrast range to -10 to +18 (by @ShaTie)
-- OFW PR 4297: RFID: Make FDX-B readout more descriptive (by @snowsign)
-- OFW PR 4320: API: Make `view_port_send_to_back()` public (by @loftyinclination)
-
-### Fixed:
-- Sub-GHz:
-  - Fix display of memory full (by @WillyJL)
-  - UL: Fixed button mapping for FAAC RC/XT (by @xMasterX)
-  - UL: Possible Sommer timings fix (by @xMasterX)
-  - UL: Various fixes and cleanup (by @xMasterX)
-  - UL: Nice Flor S remove extra uint64 variable (by @xMasterX)
-  - UL: Fix Alutech AT4N false positives (by @xMasterX)
-  - UL: Fix documentation link for HT12A protocol (by @carlogrisetti)
-  - UL: BFT Mitto fix decode bug (seed was not resetting after one successful decode) (by @xMasterX)
-  - UL: KeeLoq fix display of AN-Motors and HCS101 keys (by @xMasterX)
-  - UL: Fix CAME TWEE repeats count for button click (by @xMasterX)
-  - UL: Fix small logic error in KingGatesStylo4k protocol (by @xMasterX & @X-Stuff)
-  - UL: Improve Nice FLO decoding (by @xMasterX & Roman)
-  - UL: Fix duplicate code in RAW protocol (by @xMasterX)
-  - UL: Fix FAAC SLH wrong decode/encode, apply little code cleanup (by @xMasterX)
-- NFC:
-  - Fix sending 32+ byte ISO 15693-3 commands (by @WillyJL)
-  - Fixes to `READ_MULTI` and `GET_BLOCK_SECURITY` commands in ISO 15693-3 emulation (#501 by @WillyJL & aaronjamt)
-  - Fix Type 4 Tag read edge case for cards not supporting specific EF in DF select mode (by @WillyJL)
-  - Fix CLI with NTAG4xx and Type 4 Tag support (by @WillyJL)
-  - UL: Fix LED not blinking at SLIX unlock (by @xMasterX)
-  - UL: Fix "MIR" and other EMV cards crash on Read (by @Dmitry422)
-  - OFW PR 4362: Fix BusFault in Write to Initial Card (by @akrylysov)
-  - OFW PR 4369: Fix stack buffer overflows in MFUL FAST_READ and DESFire file settings parsers (by @qp-x-qp)
-- GUI: Optimize RAM usage of FileBrowser (by @WillyJL)
-- Archive: Fix wrong cursor when opening dirs with more than 220 files (by @WillyJL)
-- uFBT: Fix .clangd config for IDEs besides VSCode (by @WillyJL)
-- UL: Settings: Storage settings exit scenes properly if used via favourites (by @xMasterX)
-- UL: UI: Some small changes (by @xMasterX)
-- OFW PR 4364: JS: Address utf8 support when uploading JavaScript application (by @bekindpleaserewind)
-- OFW PR 4338: USB: Fix USB HID keyboard LED state reporting (by @Caballosanex)
-
-### Removed:
-- Sub-GHz:
-  - Removed Starline, ScherKhan and Kia protocols from main Sub-GHz app, they can be decoded with `Apps > Sub-GHz > ProtoPirate` external app
-  - Disabled X10 and Hormann Bisecur protocols due to flash space constraints and very limited usefulness, Momentum now has the same protocol list as Unleashed
-- Desktop: Removed winter holidays anims

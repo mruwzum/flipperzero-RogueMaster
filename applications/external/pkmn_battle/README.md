@@ -25,7 +25,6 @@ Oak) and fight it in the real game, with a battle AI choosing the Flipper's move
   theme and his own sprite), or can be set by hand
 - **View Team** with sprites, levels, held items and moves
 - Pinout picker for common link-cable adapters
-- A log of every battle on the SD card, replayable on a PC
 
 ## What you need
 
@@ -100,7 +99,6 @@ It appears as **Apps → GPIO → [GBC] Pokemon Battle**.
 - The Game Boy's team may use any move and item. The Flipper's teams never use Beat Up.
 - A few Crystal bugs can desync even two real Game Boys. When one comes up the Flipper shows
   "Desync risk: game bug"; see [docs/PORTING.md](docs/PORTING.md).
-- Battle logs are written to `SD/apps_data/pkmn_battle/logs/*.pbl`.
 
 ## How it works
 
@@ -122,7 +120,7 @@ reads the engine's state, so nothing it decides can desync the link.
 | `application.fam`, `app/` | Flipper app: scenes, views, link/storage/engine glue |
 | `lib/pkb_core/` | Portable C11 core: battle engine, link session, team generator, AI |
 | `lib/pkb_core/gen/`, `files/` | Data tables generated from pokecrystal; sprites and movepools |
-| `lib/flipper-gblink/` | Game Boy link library (submodule, BSD-2) |
+| `lib/flipper_gblink/` | Game Boy link library (submodule, BSD-2) |
 | `host/` | PC build: unit tests, simulators, SameBoy emulator harness, log tools |
 | `tools/` | Table generators, log/party decoders, FAP size gate |
 
@@ -132,7 +130,7 @@ Requires Python 3 and [ufbt](https://github.com/flipperdevices/flipperzero-ufbt)
 project-local, so a globally installed one is left alone:
 
 ```bash
-git submodule update --init lib/flipper-gblink
+git submodule update --init lib/flipper_gblink
 python -m ufbt dotenv_create
 python -m ufbt update
 python -m ufbt
@@ -162,7 +160,7 @@ thousands of self-play battles that must mirror every turn, AI checks, a party-b
 against an independent Python decoder, and a check that regenerating the data tables from
 pokecrystal produces no diff.
 
-Decode an SD log with `python tools/gen/decode_log.py <file.pbl>`, and re-run it through the
+Decode a battle log (written by `pkb_harness`) with `python tools/gen/decode_log.py <file.pbl>`, and re-run it through the
 engine with `build-host/host/replay_log <file.pbl>` (every exchange and its state CRC must match).
 
 ### Emulator harness
@@ -178,7 +176,7 @@ git submodule update --init host/third_party/SameBoy
 H=build-host/host/harness/pkb_harness
 $H fixture --rom local/crystal.gbc --sav local/crystal.srm --out local/colosseum.state
 $H run    --rom local/crystal.gbc --state local/colosseum.state --battles 3 --out local/runs
-$H replay SD_LOG.pbl --rom local/crystal.gbc --state local/colosseum.state
+$H replay LOG.pbl --rom local/crystal.gbc --state local/colosseum.state
 $H golden --rom local/crystal.gbc --state local/colosseum.state --seed 1
 ```
 
@@ -186,7 +184,7 @@ $H golden --rom local/crystal.gbc --state local/colosseum.state --seed 1
 | --- | --- |
 | `fixture` | Turns the save into a state standing at the Colosseum desk |
 | `run` | GB vs the Flipper's battle logic; writes device-style battle logs |
-| `replay` | Re-runs a hardware log; every exchange must match |
+| `replay` | Re-runs a battle log; every exchange must match |
 | `golden` | Same battle against our session and against a second GB; byte streams must agree |
 | `shadow` | Two GBs with random parties; engine WRAM must match the real game every exchange |
 | `engine` | Device-like setup with mirror checks; logs must reproduce under `replay_log` |
@@ -215,9 +213,9 @@ python tools/gen/gen_movepools.py
   by [KBEmbedded](https://github.com/kbembedded), with contributions from ProteanReverie, shaped
   the Flipper-side link approach and supplied the hand-made Pokémon sprites in
   `files/all_sprites.fxbm`. Thank you.
-- [flipper-gblink](https://github.com/kbembedded/flipper-gblink) by KBEmbedded (BSD-2), the Game
+- [flipper_gblink](https://github.com/kbembedded/flipper-gblink) by KBEmbedded (BSD-2), the Game
   Boy link library behind all of this app's link-cable I/O and pinout settings (included as a
-  submodule in `lib/flipper-gblink/`).
+  submodule in `lib/flipper_gblink/`).
 - KBEmbedded's [Game Link GPIO Module for Flipper Zero](https://www.tindie.com/products/kbembedded/game-link-gpio-module-for-flipper-zero-game-boy/),
   the hardware this project was developed and tested on.
 - [pret/pokecrystal](https://github.com/pret/pokecrystal), from which the battle engine and data

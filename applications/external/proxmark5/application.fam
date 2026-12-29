@@ -1,0 +1,28 @@
+App(
+    appid="proxmark5",
+    name="Proxmark5",
+    apptype=FlipperAppType.EXTERNAL,
+    targets=["f7"],
+    entry_point="fmps_cxt_app",
+    stack_size=4 * 1024,
+    fap_icon="images/fmps_cxt.png",
+    fap_icon_assets="images",
+    fap_private_libs=[
+        # The proxmark5 driver library
+        Lib(
+            name="proxmark5_driver",
+            fap_include_paths=["."],
+            sources=[
+                "proxmark5_uart.c",
+                "proxmark5_spi.c",
+                "proxmark5_com.c",
+                "proxmark5_frame.c",
+            ],
+        ),
+    ],
+    fap_category="RFID",
+    fap_author="Rfid Research Group",
+    fap_weburl="https://github.com/RfidResearchGroup/Proxmark5_FlipperZero_FAP",
+    fap_version="1.0.1",
+    fap_description="Run a Proxmark5 from the Flipper over the CEP port. FlipperZero Master/ Proxmark5 Slave, TypeC Extend Transport.",
+)

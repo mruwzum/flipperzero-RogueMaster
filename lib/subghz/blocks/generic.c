@@ -1,4 +1,5 @@
-#include "generic.h"
+#include "generic_i.h"
+#include "custom_btn_i.h"
 #include <lib/toolbox/stream/stream.h>
 #include <lib/flipper_format/flipper_format_i.h>
 
@@ -9,6 +10,44 @@
 // So if we need change something inside of protocol data - we need use this API from protocols to get and set data
 
 SubGhzBlockGenericGlobal subghz_block_generic_global; //global structure for subghz
+
+// On this little-endian CPU, bswap64 leaves the value's bytes in .sub (big-endian) order
+bool subghz_block_generic_write_hex_u64(
+    FlipperFormat* flipper_format,
+    const char* key,
+    uint64_t value) {
+    value = __builtin_bswap64(value);
+    return flipper_format_write_hex(flipper_format, key, (const uint8_t*)&value, sizeof(value));
+}
+
+bool subghz_block_generic_update_hex_u64(
+    FlipperFormat* flipper_format,
+    const char* key,
+    uint64_t value) {
+    value = __builtin_bswap64(value);
+    return flipper_format_update_hex(flipper_format, key, (const uint8_t*)&value, sizeof(value));
+}
+
+bool subghz_block_generic_insert_or_update_hex_u64(
+    FlipperFormat* flipper_format,
+    const char* key,
+    uint64_t value) {
+    value = __builtin_bswap64(value);
+    return flipper_format_insert_or_update_hex(
+        flipper_format, key, (const uint8_t*)&value, sizeof(value));
+}
+
+bool subghz_block_generic_read_hex_u64(
+    FlipperFormat* flipper_format,
+    const char* key,
+    uint64_t* value) {
+    uint64_t big_endian;
+    if(!flipper_format_read_hex(flipper_format, key, (uint8_t*)&big_endian, sizeof(big_endian))) {
+        return false;
+    }
+    *value = __builtin_bswap64(big_endian);
+    return true;
+}
 
 void subghz_block_generic_global_counter_override_set(uint32_t counter) {
     subghz_block_generic_global.new_cnt = counter; // set global variable
@@ -28,6 +67,28 @@ bool subghz_block_generic_global_counter_override_get(uint32_t* counter) {
     }
 }
 
+void subghz_block_generic_step_counter(uint32_t* cnt, uint32_t max) {
+    if(subghz_block_generic_global_counter_override_get(cnt)) return;
+
+    const int32_t mult = furi_hal_subghz_get_rolling_counter_mult();
+    if(mult == -0x7FFFFFFF) {
+        subghz_block_generic_step_counter_ofex(cnt, max);
+    } else {
+        *cnt += mult;
+        if(*cnt > max) *cnt = 0;
+    }
+}
+
+void subghz_block_generic_step_counter_ofex(uint32_t* cnt, uint32_t max) {
+    if(*cnt >= max) {
+        *cnt = 0;
+    } else if(*cnt == 0 || *cnt == max - 1) {
+        (*cnt)++;
+    } else {
+        *cnt = max - 1;
+    }
+}
+
 void subghz_block_generic_global_button_override_set(uint8_t button) {
     subghz_block_generic_global.new_btn = button; // set global variable
     subghz_block_generic_global.btn_need_override = true; // set flag for protocols
@@ -40,6 +101,8 @@ bool subghz_block_generic_global_button_override_get(uint8_t* button) {
         *button = subghz_block_generic_global.new_btn &
                   ((0xFF >> (8 - subghz_block_generic_global.btn_length_bit)));
         subghz_block_generic_global.btn_need_override = false;
+        // Forget the original button, or the next edit brings it back
+        subghz_custom_btn_set_original(0);
         return true;
     } else {
         return false;
@@ -154,12 +217,7 @@ SubGhzProtocolStatus subghz_block_generic_serialize(
             break;
         }
 
-        uint8_t key_data[sizeof(uint64_t)] = {0};
-        for(size_t i = 0; i < sizeof(uint64_t); i++) {
-            key_data[sizeof(uint64_t) - i - 1] = (instance->data >> (i * 8)) & 0xFF;
-        }
-
-        if(!flipper_format_write_hex(flipper_format, "Key", key_data, sizeof(uint64_t))) {
+        if(!subghz_block_generic_write_hex_u64(flipper_format, "Key", instance->data)) {
             FURI_LOG_E(TAG, "Unable to add Key");
             res = SubGhzProtocolStatusErrorParserKey;
             break;
@@ -201,14 +259,10 @@ SubGhzProtocolStatus
         }
         instance->data_count_bit = (uint16_t)temp_data;
 
-        uint8_t key_data[sizeof(uint64_t)] = {0};
-        if(!flipper_format_read_hex(flipper_format, "Key", key_data, sizeof(uint64_t))) {
+        if(!subghz_block_generic_read_hex_u64(flipper_format, "Key", &instance->data)) {
             FURI_LOG_E(TAG, "Missing Key");
             res = SubGhzProtocolStatusErrorParserKey;
             break;
-        }
-        for(uint8_t i = 0; i < sizeof(uint64_t); i++) {
-            instance->data = instance->data << 8 | key_data[i];
         }
 
         res = SubGhzProtocolStatusOk;

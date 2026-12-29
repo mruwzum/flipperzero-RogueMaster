@@ -82,7 +82,7 @@ bool subghz_scene_rpc_on_event(void* context, SceneManagerEvent event) {
                         subghz->rpc_ctx, "Error in protocol parameters description");
                     break;
 
-                default: //if(SubGhzTxRxStartTxStateOk)
+                case SubGhzTxRxStartTxStateOk:
                     result = true;
                     subghz_blink_start(subghz);
                     scene_manager_set_scene_state(

@@ -19,13 +19,52 @@ App(
         "!mosgortrans",
         "!gallagher",
         "!nfc_emv_parser.c",
+        # Ultralight-C key recovery: only its extra scene uses it, and that lives in the
+        # nfc_mf_ultralight plugin, whose sources already glob helpers/mf_ultralight_*.c.
+        "!mf_ultralight_key_recovery.c",
         # Protocol scenes that live in their plugin. The app keeps only the thunks under scenes/.
         "!*_extra_scenes.c",
+        # The trace writer and PM3 converter: the nfc_trace plugin below, loaded only while tracing.
+        "!trace",
+        # Read where a MIFARE Classic listener starts (the nfc_mf_classic plugin, through its
+        # helpers/mf_classic_*.c glob, and the CLI) and edited in the nfc_settings plugin.
+        "!mf_classic_nonce_setting.c",
     ],
     fap_libs=["assets", "mbedtls"],
     fap_icon="icon.png",
     fap_category="NFC",
     # flags=["UnloadAssetPacks"],
+    fap_exclude_libs=["gcc"],
+)
+
+# Emulation trace writer
+
+App(
+    appid="nfc_trace",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_trace_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/trace/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+)
+
+# Settings page, loaded only while NFC > Settings is open
+
+App(
+    appid="nfc_settings",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_settings_plugin_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/settings/*.c",
+        "helpers/mf_classic_nonce_setting.c",
+    ],
+    fal_embedded=True,
     fap_exclude_libs=["gcc"],
 )
 
@@ -429,7 +468,10 @@ App(
     entry_point="two_cities_plugin_ep",
     targets=["f7"],
     requires=["nfc"],
-    sources=["plugins/supported_cards/two_cities.c"],
+    sources=[
+        "plugins/supported_cards/two_cities.c",
+        "api/mosgortrans/mosgortrans_util.c",
+    ],
     fap_exclude_libs=["gcc"],
 )
 
@@ -741,6 +783,7 @@ App(
     requires=["cli"],
     sources=[
         "helpers/mf_classic_key_cache.c",
+        "helpers/mf_classic_nonce_setting.c",
         "helpers/protocol_support/iso14443_3a/iso14443_3a_render.c",
         "helpers/protocol_support/mf_ultralight/mf_ultralight_render.c",
         "cli/nfc_cli.c",
@@ -773,6 +816,8 @@ App(
         "cli/commands/dump/protocols/st25tb/nfc_cli_dump_st25tb.c",
         "cli/commands/dump/protocols/ntag4xx/nfc_cli_dump_ntag4xx.c",
         "cli/commands/dump/protocols/type_4_tag/nfc_cli_dump_type_4_tag.c",
+        "cli/commands/dump/protocols/emv/nfc_cli_dump_emv.c",
+        "cli/commands/dump/protocols/texkom/nfc_cli_dump_texkom.c",
         "cli/commands/mfu/nfc_cli_command_mfu.c",
         "cli/commands/mfu/nfc_cli_action_info.c",
         "cli/commands/mfu/nfc_cli_action_rdbl.c",

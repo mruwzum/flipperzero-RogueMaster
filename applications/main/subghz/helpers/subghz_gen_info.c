@@ -137,7 +137,17 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             .mod = "AM650",
             .freq = 433920000,
             .data.name = SUBGHZ_PROTOCOL_CAME_TWEE_NAME,
-            .data.key = 0x003FFF7200000000 | ((key & 0x0FFFFFF0) ^ 0xE0E0E0EE), // ????
+            .data.key = 0x003FFF7200000000 | ((key & 0x0FFFFF00) ^ 0xE0E0E0EE),
+            .data.bits = 54,
+            .data.te = 0};
+        break;
+    case SetTypeCAMETwinFM:
+        gen_info = (GenInfo){
+            .type = GenData,
+            .mod = "FM238",
+            .freq = 433920000,
+            .data.name = SUBGHZ_PROTOCOL_CAME_TWEE_NAME,
+            .data.key = 0x003FFF7200000000 | ((key & 0x0FFFFF00) ^ 0xE0E0E0EE),
             .data.bits = 54,
             .data.te = 0};
         break;
@@ -814,6 +824,36 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             .keeloq.cnt = 0x03,
             .keeloq.manuf = "Seav"};
         break;
+    case SetTypePecinin:
+        gen_info = (GenInfo){
+            .type = GenKeeloq,
+            .mod = "AM650",
+            .freq = 433920000,
+            .keeloq.serial = key & 0x00FFFFFF,
+            .keeloq.btn = 0x02,
+            .keeloq.cnt = 0x03,
+            .keeloq.manuf = "Pecinin"};
+        break;
+    case SetTypeRosh:
+        gen_info = (GenInfo){
+            .type = GenKeeloq,
+            .mod = "AM650",
+            .freq = 433920000,
+            .keeloq.serial = key & 0x00FFFFFF,
+            .keeloq.btn = 0x02,
+            .keeloq.cnt = 0x03,
+            .keeloq.manuf = "Rosh"};
+        break;
+    case SetTypeRossi:
+        gen_info = (GenInfo){
+            .type = GenKeeloq,
+            .mod = "AM650",
+            .freq = 433920000,
+            .keeloq.serial = key & 0x00FFFFFF,
+            .keeloq.btn = 0x02,
+            .keeloq.cnt = 0x03,
+            .keeloq.manuf = "Rossi"};
+        break;
     case SetTypeWisniowski:
         gen_info = (GenInfo){
             .type = GenKeeloq,
@@ -943,7 +983,7 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             .type = GenPhoenixV2,
             .mod = "AM650",
             .freq = 433920000,
-            .phoenix_v2.serial = (key & 0x0FFFFFFF) | 0xB0000000,
+            .phoenix_v2.serial = (key & 0x0FFFFFF0) | 0xB0000000,
             .phoenix_v2.cnt = 0x025D};
         break;
     case SetTypeProteco:
@@ -966,6 +1006,27 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             .prastel.btn = 0x01,
             .prastel.cnt = 0x03};
         break;
+    case SetTypePPA:
+        gen_info = (GenInfo){
+            .type = GenPPA,
+            .mod = "AM650",
+            .freq = 433920000,
+            .ppa.serial = key & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK,
+            .ppa.btn = 0x01,
+            .ppa.cnt = 0x01};
+        break;
+    case SetTypeHoltekHT6P20B:
+        gen_info = (GenInfo){
+            .type = GenData,
+            .mod = "AM650",
+            .freq = 433920000,
+            .data.name = SUBGHZ_PROTOCOL_HOLTEK_HT6P20B_NAME,
+            .data.key = ((key & SUBGHZ_PROTOCOL_HOLTEK_HT6P20B_SERIAL_MASK) << 6) | 0x15,
+            .data.bits = 28,
+            .data.te = 500,
+            .data.te_min = 270,
+            .data.te_max = 700};
+        break;
     case SetTypeTelcomaEdge:
         gen_info = (GenInfo){
             .type = GenData,
@@ -975,6 +1036,34 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             // Canonical fixed code: 0xFF preamble, 21-bit serial, gate channel 0.
             .data.key = 0xFF000000 | (key & 0x00FFFFF8),
             .data.bits = 32};
+        break;
+    case SetTypeNeroRadio:
+        gen_info = (GenInfo){
+            .type = GenNeroRadio,
+            .mod = "AM650",
+            .freq = 434420000,
+            .nero_radio.serial = key & 0x00FFFFFF,
+            .nero_radio.btn = 0x01,
+            .nero_radio.flags = 0x04};
+        break;
+    case SetTypeAERF:
+        gen_info = (GenInfo){
+            .type = GenAERF,
+            .mod = "AM650",
+            .freq = 433920000,
+            .aerf.serial = key & 0x0FFFFFFF,
+            .aerf.btn = 0x02,
+            .aerf.cnt = 0x03,
+            .aerf.installer_byte = 0x00,
+            .aerf.custom_byte = false};
+        break;
+    case SetTypeHoneywell5834:
+        gen_info = (GenInfo){
+            .type = GenHoneywell,
+            .mod = "AM650",
+            .freq = 345000000,
+            // the button comes from the menu in the button scene
+            .honeywell.serial = key & 0x000FFFFF};
         break;
     default:
         furi_crash("Not implemented");

@@ -1,16 +1,7 @@
 #include "guided_audit.h"
-#include "evidence_pack.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static bool json_field_safe(const char* s) {
-    if(!s) return false;
-    for(; *s; ++s) {
-        if(*s == '"' || *s == '\\' || (unsigned char)*s < 0x20) return false;
-    }
-    return true;
-}
 
 static bool session_char_ok(unsigned char c) {
     return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
@@ -93,106 +84,6 @@ size_t g5_audit_basename(G5AuditFileKind kind, const char* session_id, char* out
     return (size_t)n;
 }
 
-size_t g5_ssid_filename_slug(const char* ssid, char* out, size_t cap) {
-    if(!out || cap == 0) return 0;
-    out[0] = '\0';
-    if(!ssid) return 0;
-    size_t j = 0;
-    bool prev_us = true; // drops a leading separator
-    for(size_t i = 0; ssid[i] != '\0' && j + 1 < cap && j < G5_SSID_SLUG_MAX; i++) {
-        unsigned char c = (unsigned char)ssid[i];
-        if((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
-            out[j++] = (char)c;
-            prev_us = false;
-        } else if(!prev_us) {
-            out[j++] = '_';
-            prev_us = true;
-        }
-    }
-    while(j > 0 && out[j - 1] == '_')
-        j--;
-    out[j] = '\0';
-    return j;
-}
-
-size_t g5_audit_capture_basename(
-    G5AuditFileKind kind,
-    const char* session_id,
-    const char* ssid,
-    char* out,
-    size_t cap) {
-    if(!out || cap == 0) return 0;
-    out[0] = '\0';
-    if(!g5_session_id_valid(session_id)) return 0;
-    char slug[G5_SSID_SLUG_MAX + 1];
-    if(g5_ssid_filename_slug(ssid, slug, sizeof(slug)) == 0) {
-        return g5_audit_basename(kind, session_id, out, cap);
-    }
-
-    const char* fmt = NULL;
-    switch(kind) {
-    case G5AuditFileCapturePcap:
-        fmt = "capture_%s_%s.pcap";
-        break;
-    case G5AuditFileCaptureJson:
-        fmt = "capture_%s_%s.json";
-        break;
-    case G5AuditFilePmkid22000:
-        fmt = "pmkid_%s_%s.22000";
-        break;
-    case G5AuditFilePmkidJson:
-        fmt = "pmkid_%s_%s.json";
-        break;
-    case G5AuditFileAuditJson:
-        fmt = "audit_%s_%s.json";
-        break;
-    default:
-        return 0;
-    }
-
-    const int n = snprintf(out, cap, fmt, slug, session_id);
-    if(n < 0 || (size_t)n >= cap || strchr(out, '/') || strchr(out, '\\')) {
-        out[0] = '\0';
-        return 0;
-    }
-    return (size_t)n;
-}
-
-const char* g5_audit_kind_subdir(G5AuditFileKind kind) {
-    switch(kind) {
-    case G5AuditFileCapturePcap:
-    case G5AuditFileCaptureJson:
-        return "handshakes";
-    case G5AuditFilePmkid22000:
-    case G5AuditFilePmkidJson:
-        return "pmkid";
-    case G5AuditFileAuditJson:
-        return "audits";
-    }
-    return NULL;
-}
-
-static bool artifact_name_ok(const char* name) {
-    return name && name[0] && json_field_safe(name) && !strchr(name, '/') && !strchr(name, '\\');
-}
-
-static bool fill_artifact_name(
-    char* storage,
-    size_t cap,
-    const char* override_name,
-    G5AuditFileKind kind,
-    const char* session_id,
-    const char* ssid) {
-    if(override_name) {
-        if(!artifact_name_ok(override_name)) return false;
-        const size_t n = strlen(override_name);
-        if(n + 1 > cap) return false;
-        memcpy(storage, override_name, n + 1);
-        return true;
-    }
-    return g5_audit_capture_basename(kind, session_id, ssid, storage, cap) > 0;
-}
-
 size_t g5_audit_join_path(const char* dir, const char* basename, char* out, size_t cap) {
     if(!out || cap == 0) return 0;
     out[0] = '\0';
@@ -206,221 +97,31 @@ size_t g5_audit_join_path(const char* dir, const char* basename, char* out, size
     return (size_t)n;
 }
 
-const char* g5_audit_path_name(G5AuditPath path) {
-    switch(path) {
-    case G5AuditPathHs:
-        return "hs";
-    case G5AuditPathPmkid:
-        return "pmkid";
-    case G5AuditPathNone:
-        return "none";
-    }
-    return "none";
-}
-
-const char* g5_audit_result_name(G5AuditResult result) {
-    switch(result) {
-    case G5AuditResultComplete:
-        return "complete";
-    case G5AuditResultPartial:
-        return "partial";
-    case G5AuditResultUnsupported:
-        return "unsupported";
-    case G5AuditResultTimeout:
-        return "timeout";
-    case G5AuditResultBlocked:
-        return "blocked";
-    case G5AuditResultNone:
-        return "none";
-    }
-    return "none";
-}
-
-static const char* or_empty(const char* s) {
-    return s ? s : "";
-}
-
-static bool
-    escape_or_fail(const char* input, char* output, size_t output_capacity, size_t* output_length) {
-    return g5_evidence_json_escape(or_empty(input), output, output_capacity, output_length);
-}
-
-static const char* safe_or_blank(const char* s) {
-    return json_field_safe(or_empty(s)) ? or_empty(s) : "";
-}
-
-size_t g5_audit_build_pmkid_json(const G5PmkidJsonIn* in, char* out, size_t cap) {
-    if(!in || !out || cap == 0) return 0;
+size_t g5_audit_capture_path(
+    const char* data_dir,
+    const char* scan_session_id,
+    G5AuditFileKind kind,
+    const char* file_session_id,
+    char* out,
+    size_t cap) {
+    char dir[96];
+    char base[G5_AUDIT_BASENAME_MAX];
+    if(!out || cap == 0) return 0;
     out[0] = '\0';
-    if(!g5_session_id_valid(in->session_id)) return 0;
-    if(!in->result || !json_field_safe(in->result)) return 0;
-    if(!in->bssid || !json_field_safe(in->bssid)) return 0;
-
-    char escaped_ssid[96];
-    char escaped_fw[48];
-    char escaped_caps[32];
-    size_t escaped_length = 0;
-    if(!escape_or_fail(in->ssid, escaped_ssid, sizeof(escaped_ssid), &escaped_length)) return 0;
-    if(!escape_or_fail(in->fw_version, escaped_fw, sizeof(escaped_fw), &escaped_length)) return 0;
-    if(!escape_or_fail(in->fw_caps, escaped_caps, sizeof(escaped_caps), &escaped_length)) return 0;
-
-    char hc_name[G5_AUDIT_BASENAME_MAX];
-    hc_name[0] = '\0';
-    if(in->have_22000) {
-        if(!fill_artifact_name(
-               hc_name,
-               sizeof(hc_name),
-               in->artifact_hc22000,
-               G5AuditFilePmkid22000,
-               in->session_id,
-               in->ssid))
-            return 0;
-    }
-
-    const int n = snprintf(
-        out,
-        cap,
-        "{\n"
-        "  \"schema\":\"%s\",\n"
-        "  \"session_id\":\"%s\",\n"
-        "  \"kind\":\"pmkid\",\n"
-        "  \"result\":\"%s\",\n"
-        "  \"target\":{\"ssid\":\"%s\",\"bssid\":\"%s\",\"channel\":%d},\n"
-        "  \"firmware\":{\"version\":\"%s\",\"caps\":\"%s\"},\n"
-        "  \"quality\":{\"state\":\"%s\",\"reason\":\"%s\",\"essid_hex\":\"%s\",\"pmkid\":\"%s\"},\n"
-        "  \"artifacts\":{\"hc22000\":%s%s%s}\n"
-        "}\n",
-        G5_CAPTURE_SCHEMA,
-        in->session_id,
-        in->result,
-        escaped_ssid,
-        in->bssid,
-        in->channel,
-        escaped_fw,
-        escaped_caps,
-        in->result,
-        safe_or_blank(in->reason),
-        safe_or_blank(in->essid_hex),
-        safe_or_blank(in->pmkid_hex),
-        in->have_22000 ? "\"" : "",
-        in->have_22000 ? hc_name : "null",
-        in->have_22000 ? "\"" : "");
-    if(n < 0 || (size_t)n >= cap) {
-        out[0] = '\0';
-        return 0;
-    }
-    return (size_t)n;
+    if(!g5_session_id_valid(scan_session_id)) return 0;
+    if(g5_audit_join_path(data_dir, scan_session_id, dir, sizeof(dir)) == 0) return 0;
+    if(g5_audit_basename(kind, file_session_id, base, sizeof(base)) == 0) return 0;
+    return g5_audit_join_path(dir, base, out, cap);
 }
 
-size_t g5_audit_build_audit_json(const G5AuditJsonIn* in, char* out, size_t cap) {
-    if(!in || !out || cap == 0) return 0;
-    out[0] = '\0';
-    if(!g5_session_id_valid(in->session_id)) return 0;
-    if(!in->bssid || !json_field_safe(in->bssid)) return 0;
-
-    char escaped_ssid[96];
-    char escaped_fw[48];
-    char escaped_caps[32];
-    size_t escaped_length = 0;
-    if(!escape_or_fail(in->ssid, escaped_ssid, sizeof(escaped_ssid), &escaped_length)) return 0;
-    if(!escape_or_fail(in->fw_version, escaped_fw, sizeof(escaped_fw), &escaped_length)) return 0;
-    if(!escape_or_fail(in->fw_caps, escaped_caps, sizeof(escaped_caps), &escaped_length)) return 0;
-
-    char capture_pcap[G5_AUDIT_BASENAME_MAX];
-    char capture_json[G5_AUDIT_BASENAME_MAX];
-    char pmkid_22000[G5_AUDIT_BASENAME_MAX];
-    char pmkid_json[G5_AUDIT_BASENAME_MAX];
-    char audit_name[G5_AUDIT_BASENAME_MAX];
-    if(!fill_artifact_name(
-           audit_name,
-           sizeof(audit_name),
-           in->artifact_audit,
-           G5AuditFileAuditJson,
-           in->session_id,
-           in->ssid))
-        return 0;
-    if(in->have_capture_pcap && !fill_artifact_name(
-                                    capture_pcap,
-                                    sizeof(capture_pcap),
-                                    in->artifact_pcap,
-                                    G5AuditFileCapturePcap,
-                                    in->session_id,
-                                    in->ssid))
-        return 0;
-    if(in->have_capture_json && !fill_artifact_name(
-                                    capture_json,
-                                    sizeof(capture_json),
-                                    in->artifact_capture_json,
-                                    G5AuditFileCaptureJson,
-                                    in->session_id,
-                                    in->ssid))
-        return 0;
-    if(in->have_pmkid_22000 && !fill_artifact_name(
-                                   pmkid_22000,
-                                   sizeof(pmkid_22000),
-                                   in->artifact_hc22000,
-                                   G5AuditFilePmkid22000,
-                                   in->session_id,
-                                   in->ssid))
-        return 0;
-    if(in->have_pmkid_json && !fill_artifact_name(
-                                  pmkid_json,
-                                  sizeof(pmkid_json),
-                                  in->artifact_pmkid_json,
-                                  G5AuditFilePmkidJson,
-                                  in->session_id,
-                                  in->ssid))
-        return 0;
-
-    const int n = snprintf(
-        out,
-        cap,
-        "{\n"
-        "  \"schema\":\"%s\",\n"
-        "  \"session_id\":\"%s\",\n"
-        "  \"kind\":\"guided_audit\",\n"
-        "  \"path\":\"%s\",\n"
-        "  \"result\":\"%s\",\n"
-        "  \"target\":{\"ssid\":\"%s\",\"bssid\":\"%s\",\"channel\":%d,\"pmf\":%d},\n"
-        "  \"firmware\":{\"version\":\"%s\",\"caps\":\"%s\"},\n"
-        "  \"artifacts\":{\"audit\":\"%s\",\"pcap\":%s%s%s,\"capture_json\":%s%s%s,"
-        "\"hc22000\":%s%s%s,\"pmkid_json\":%s%s%s}\n"
-        "}\n",
-        G5_AUDIT_SCHEMA,
-        in->session_id,
-        g5_audit_path_name(in->path),
-        g5_audit_result_name(in->result),
-        escaped_ssid,
-        in->bssid,
-        in->channel,
-        in->pmf,
-        escaped_fw,
-        escaped_caps,
-        audit_name,
-        in->have_capture_pcap ? "\"" : "",
-        in->have_capture_pcap ? capture_pcap : "null",
-        in->have_capture_pcap ? "\"" : "",
-        in->have_capture_json ? "\"" : "",
-        in->have_capture_json ? capture_json : "null",
-        in->have_capture_json ? "\"" : "",
-        in->have_pmkid_22000 ? "\"" : "",
-        in->have_pmkid_22000 ? pmkid_22000 : "null",
-        in->have_pmkid_22000 ? "\"" : "",
-        in->have_pmkid_json ? "\"" : "",
-        in->have_pmkid_json ? pmkid_json : "null",
-        in->have_pmkid_json ? "\"" : "");
-    if(n < 0 || (size_t)n >= cap) {
-        out[0] = '\0';
-        return 0;
-    }
-    return (size_t)n;
-}
+/* g5_audit_build_pmkid_json / g5_audit_build_pmkid_json_ex live in plugins/audit/audit_logic.c
+ * alongside g5_audit_build_audit_json_ex so the host .fap needs zero evidence_pack linkage. */
 
 /* Must match firmware/5ghost-fw/src/core/channels.h g5_ch_tx[] (22 entries, no DFS). */
 static const uint8_t g5_audit_ch_tx[] = {1,  2,  3,  4,  5,  6,  7,   8,   9,   10,  11,
                                          12, 13, 36, 40, 44, 48, 149, 153, 157, 161, 165};
 
-bool g5_audit_valid_tx_ch(int ch) {
+static bool g5_tx_table_has(int ch) {
     if(ch < 0 || ch > 255) return false;
     const uint8_t c = (uint8_t)ch;
     for(size_t i = 0; i < sizeof(g5_audit_ch_tx); i++) {
@@ -429,106 +130,267 @@ bool g5_audit_valid_tx_ch(int ch) {
     return false;
 }
 
-G5AuditDecision g5_audit_decide(const G5AuditFacts* facts) {
-    G5AuditDecision d = {
-        .next = G5AuditNextStop,
-        .path = G5AuditPathNone,
-        .result = G5AuditResultNone,
-    };
-    if(!facts || !facts->listap_ok) {
-        d.result = G5AuditResultTimeout;
-        return d;
+/* Must match scan-only entries in firmware g5_ch_scan[] (channels.h). */
+static const uint8_t g5_audit_ch_dfs[] =
+    {52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144};
+
+static bool g5_dfs_table_has(int ch) {
+    if(ch < 0 || ch > 255) return false;
+    const uint8_t c = (uint8_t)ch;
+    for(size_t i = 0; i < sizeof(g5_audit_ch_dfs); i++) {
+        if(g5_audit_ch_dfs[i] == c) return true;
     }
-    if(!g5_audit_valid_tx_ch(facts->channel)) {
-        d.result = G5AuditResultUnsupported;
-        return d;
-    }
-    if(facts->pmf >= 2) {
-        d.next = G5AuditNextPmkid;
-        d.path = G5AuditPathPmkid;
-        return d;
-    }
-    if(facts->stascan_timed_out) {
-        d.result = G5AuditResultTimeout;
-        return d;
-    }
-    if(!facts->stascan_done) {
-        d.next = G5AuditNextStascan;
-        return d;
-    }
-    if(facts->sta_count > 0) {
-        d.next = G5AuditNextCapture;
-        d.path = G5AuditPathHs;
-        return d;
-    }
-    d.next = G5AuditNextPmkid;
-    d.path = G5AuditPathPmkid;
-    return d;
+    return false;
 }
 
-const char* g5_audit_next_name(G5AuditNext next) {
-    switch(next) {
-    case G5AuditNextStascan:
-        return "STA";
-    case G5AuditNextCapture:
-        return "HS";
-    case G5AuditNextPmkid:
-        return "PMKID";
-    case G5AuditNextStop:
-        return "";
+G5ChCap g5_ch_cap(int ch) {
+    if(ch < 1 || ch > 196) return G5ChUnknown;
+    if(g5_tx_table_has(ch)) {
+        /* 12/13 and 149–165 remain in the base table. Region deletes them in
+         * g5_audit_valid_tx_ch_for, not here. */
+        if(ch == 12 || ch == 13 || (ch >= 149 && ch <= 165)) return G5ChActiveTxUnscoped;
+        return G5ChActiveTx;
     }
-    return "";
+    if(g5_dfs_table_has(ch)) return G5ChDfsRestricted;
+    return G5ChDriverUnsupported;
 }
 
-const char* g5_audit_result_label(G5AuditResult result) {
-    switch(result) {
-    case G5AuditResultComplete:
-        return "Complete";
-    case G5AuditResultPartial:
-        return "Partial";
-    case G5AuditResultUnsupported:
-        return "Unsupported";
-    case G5AuditResultTimeout:
-        return "Timeout";
-    case G5AuditResultBlocked:
-        return "Blocked";
-    case G5AuditResultNone:
-        return "";
+bool g5_audit_valid_tx_ch_for(int ch, int region) {
+    if(!g5_tx_table_has(ch)) return false;
+    if(region < 0) region = G5AuditRegionLab;
+    if(region == G5AuditRegionUs && (ch == 12 || ch == 13)) return false;
+    if((region == G5AuditRegionEu || region == G5AuditRegionJp) && ch >= 149 && ch <= 165) {
+        return false;
     }
-    return "";
+    if(region != G5AuditRegionLab && region != G5AuditRegionUs && region != G5AuditRegionEu &&
+       region != G5AuditRegionJp) {
+        return false;
+    }
+    return true;
 }
 
-const char* g5_audit_tx_verb(G5AuditNext next) {
-    switch(next) {
-    case G5AuditNextStascan:
-        return "STASCAN";
-    case G5AuditNextCapture:
-        return "CAPTURE";
-    case G5AuditNextPmkid:
-        return "PMKID";
-    case G5AuditNextStop:
-        return "";
-    }
-    return "";
+bool g5_audit_valid_tx_ch(int ch) {
+    return g5_audit_valid_tx_ch_for(ch, -1);
 }
 
-G5AuditResult g5_audit_map_hs(bool quality_valid, bool have_pcap, bool have_json) {
-    if(quality_valid && have_pcap && have_json) return G5AuditResultComplete;
-    if(have_json) return G5AuditResultPartial;
-    return G5AuditResultTimeout;
+const char* g5_ch_block_button(G5ChCap cap) {
+    switch(cap) {
+    case G5ChDfsRestricted:
+        return "DFS RX";
+    case G5ChUnknown:
+    case G5ChDriverUnsupported:
+        return "No TX";
+    default:
+        return NULL;
+    }
 }
 
-G5AuditResult
-    g5_audit_map_pmkid(G5PmkidState state, const char* reason, bool have_22000, bool have_json) {
-    if(state == G5PmkidValid) {
-        if(have_22000 && have_json) return G5AuditResultComplete;
-        if(have_json) return G5AuditResultPartial;
-        return G5AuditResultTimeout;
+const char* g5_ch_block_header(G5ChCap cap) {
+    if(cap == G5ChDfsRestricted) return "DFS";
+    return "No TX";
+}
+
+const char* g5_ch_block_short(G5ChCap cap) {
+    if(cap == G5ChDfsRestricted) return "DFS: RX only";
+    if(cap == G5ChUnknown) return "Bad channel";
+    return "No TX";
+}
+
+void g5_ch_block_message(G5ChCap cap, int ch, char* out, size_t n) {
+    if(!out || n == 0) return;
+    out[0] = '\0';
+    switch(cap) {
+    case G5ChDfsRestricted:
+        if(ch > 0 && ch < 1000)
+            snprintf(out, n, "Ch %d DFS\nReceive only\nNo transmit", ch);
+        else
+            snprintf(out, n, "DFS channel\nReceive only\nNo transmit");
+        return;
+    case G5ChUnknown:
+        snprintf(out, n, "Channel unknown\nTransmit blocked");
+        return;
+    case G5ChActiveTx:
+    case G5ChActiveTxUnscoped:
+        return;
+    default:
+        if(ch > 0 && ch < 1000)
+            snprintf(out, n, "Ch %d\nNot supported\nTransmit blocked", ch);
+        else
+            snprintf(out, n, "Not supported\nTransmit blocked");
+        return;
     }
-    if(state == G5PmkidPartial || state == G5PmkidDuplicate) return G5AuditResultPartial;
-    if(state == G5PmkidUnsupported) {
-        if(reason && strcmp(reason, "pmf-required") == 0) return G5AuditResultBlocked;
-        return G5AuditResultUnsupported;
+}
+
+static bool parse_u32_span(const char* s, size_t len, uint32_t* out) {
+    if(!s || len == 0 || !out) return false;
+    uint32_t v = 0;
+    for(size_t i = 0; i < len; i++) {
+        if(s[i] < '0' || s[i] > '9') return false;
+        const uint32_t d = (uint32_t)(s[i] - '0');
+        if(v > (UINT32_MAX - d) / 10u) return false;
+        v = v * 10u + d;
     }
-    return G5AuditResultTimeout;
+    *out = v;
+    return true;
+}
+
+bool g5_parse_scanprog(const char* line, G5ScanProg* out) {
+    if(!line || !out) return false;
+    if(strncmp(line, "SCANPROG:", 9) != 0) return false;
+
+    const char* p = line + 9;
+    size_t n = strlen(p);
+    while(n > 0 && (p[n - 1] == '\r' || p[n - 1] == '\n'))
+        n--;
+    if(n == 0) return false;
+
+    const char* end = p + n;
+    const char* slash = memchr(p, '/', (size_t)(end - p));
+    if(!slash || slash == p) return false;
+
+    const char* bar1 = memchr(slash + 1, '|', (size_t)(end - (slash + 1)));
+    if(!bar1 || bar1 == slash + 1) return false;
+
+    const char* ch_kv = bar1 + 1;
+    if((size_t)(end - ch_kv) < 4 || strncmp(ch_kv, "ch=", 3) != 0) return false;
+    const char* bar2 = memchr(ch_kv + 3, '|', (size_t)(end - (ch_kv + 3)));
+    if(!bar2 || bar2 == ch_kv + 3) return false;
+
+    const char* aps_kv = bar2 + 1;
+    if((size_t)(end - aps_kv) < 5 || strncmp(aps_kv, "aps=", 4) != 0) return false;
+    const char* aps_val = aps_kv + 4;
+    if(memchr(aps_val, '|', (size_t)(end - aps_val)) != NULL) return false;
+
+    uint32_t step = 0, total = 0, ch = 0, aps = 0;
+    if(!parse_u32_span(p, (size_t)(slash - p), &step)) return false;
+    if(!parse_u32_span(slash + 1, (size_t)(bar1 - (slash + 1)), &total)) return false;
+    if(!parse_u32_span(ch_kv + 3, (size_t)(bar2 - (ch_kv + 3)), &ch)) return false;
+    if(!parse_u32_span(aps_val, (size_t)(end - aps_val), &aps)) return false;
+
+    if(total == 0 || total > 65535u || step > total || ch > 196u || aps > 65535u) return false;
+
+    out->step = (uint16_t)step;
+    out->total = (uint16_t)total;
+    out->ch = (uint8_t)ch;
+    out->aps = (uint16_t)aps;
+    return true;
+}
+
+bool g5_parse_apx(const char* line, int* idx_out, G5ApxInfo* out) {
+    if(!line || !out) return false;
+    if(strncmp(line, "APX:", 4) != 0) return false;
+
+    const char* p = line + 4;
+    size_t len = strlen(p);
+    while(len > 0 && (p[len - 1] == '\r' || p[len - 1] == '\n'))
+        len--;
+    if(len == 0) return false;
+
+    const char* end = p + len;
+    const char* bar = memchr(p, '|', (size_t)(end - p));
+    if(!bar || bar == p) return false;
+
+    uint32_t idx_u = 0;
+    if(!parse_u32_span(p, (size_t)(bar - p), &idx_u) || idx_u > 100000u) return false;
+
+    G5ApxInfo info;
+    memset(&info, 0, sizeof(info));
+
+    int field_count = 1;
+    const char* tok = bar + 1;
+    while(tok <= end) {
+        const char* next = memchr(tok, '|', (size_t)(end - tok));
+        const size_t tlen = next ? (size_t)(next - tok) : (size_t)(end - tok);
+        field_count++;
+
+        if(tlen >= 3 && strncmp(tok, "ht=", 3) == 0) {
+            const char* v = tok + 3;
+            const size_t vlen = tlen - 3;
+            if(vlen == 2 && memcmp(v, "20", 2) == 0)
+                info.ht = 20;
+            else if(vlen == 2 && memcmp(v, "40", 2) == 0)
+                info.ht = 40;
+        } else if(tlen >= 4 && strncmp(tok, "off=", 4) == 0) {
+            uint32_t o = 0;
+            if(parse_u32_span(tok + 4, tlen - 4, &o) && o <= 3u) info.off = (int8_t)o;
+        } else if(tlen >= 3 && strncmp(tok, "cc=", 3) == 0) {
+            const char* s = tok + 3;
+            const size_t slen = tlen - 3;
+            size_t cn = 0;
+            while(cn < 3 && cn < slen && s[cn] >= 0x20 && s[cn] < 0x7f) {
+                info.cc[cn] = s[cn];
+                cn++;
+            }
+            info.cc[cn] = '\0';
+            while(cn > 0 && info.cc[cn - 1] == ' ')
+                info.cc[--cn] = '\0';
+        } else if(tlen >= 4 && strncmp(tok, "gen=", 4) == 0) {
+            uint32_t g = 0;
+            if(parse_u32_span(tok + 4, tlen - 4, &g) && (g == 4u || g == 5u || g == 6u)) {
+                info.wifi_gen = (uint8_t)g;
+            }
+        } else if(tlen >= 3 && strncmp(tok, "bw=", 3) == 0) {
+            uint32_t b = 0;
+            if(parse_u32_span(tok + 3, tlen - 3, &b) &&
+               (b == 20u || b == 40u || b == 80u || b == 160u)) {
+                info.bw = (uint16_t)b;
+            }
+        } else if(tlen >= 4 && strncmp(tok, "eap=", 4) == 0) {
+            uint32_t e = 0;
+            if(parse_u32_span(tok + 4, tlen - 4, &e) && e <= 1u) info.eap = (e != 0u);
+        } else if(tlen >= 4 && strncmp(tok, "wps=", 4) == 0) {
+            uint32_t w = 0;
+            if(parse_u32_span(tok + 4, tlen - 4, &w) && w <= 1u) info.wps = (w != 0u);
+        }
+
+        if(!next) break;
+        tok = next + 1;
+    }
+
+    if(field_count < 4) return false;
+    if(idx_out) *idx_out = (int)idx_u;
+    *out = info;
+    return true;
+}
+
+size_t g5_format_ap_phy_tag(
+    uint8_t wifi_gen,
+    uint16_t bw,
+    uint8_t ht,
+    int8_t off,
+    bool compact,
+    char* out,
+    size_t cap) {
+    if(!out || cap == 0) return 0;
+    out[0] = '\0';
+
+    int n = 0;
+    if(wifi_gen == 5u || wifi_gen == 6u) {
+        if(bw == 80u || bw == 160u) {
+            n = snprintf(
+                out,
+                cap,
+                compact ? "WiFi %u %uM" : "WiFi %u %uMHz",
+                (unsigned)wifi_gen,
+                (unsigned)bw);
+        } else if(!compact && bw == 40u) {
+            n = snprintf(out, cap, "WiFi %u 40MHz", (unsigned)wifi_gen);
+        } else {
+            n = snprintf(out, cap, "WiFi %u", (unsigned)wifi_gen);
+        }
+    } else if(bw == 80u || bw == 160u) {
+        n = snprintf(out, cap, compact ? "%uM" : "%uMHz", (unsigned)bw);
+    } else if(ht == 20u) {
+        n = snprintf(out, cap, "HT20");
+    } else if(ht == 40u && off == 1) {
+        n = snprintf(out, cap, "HT40+");
+    } else if(ht == 40u && off == 3) {
+        n = snprintf(out, cap, "HT40-");
+    }
+
+    if(n <= 0) {
+        out[0] = '\0';
+        return 0;
+    }
+    return (size_t)n >= cap ? cap - 1 : (size_t)n;
 }

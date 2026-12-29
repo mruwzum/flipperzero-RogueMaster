@@ -1,6 +1,7 @@
 #pragma once
 
 #include <furi.h>
+#include <stdatomic.h>
 #include <furi_hal_bt.h>
 #include <furi_hal_usb.h>
 #include <furi_hal_usb_hid.h>
@@ -20,6 +21,7 @@
 #include <gui/modules/popup.h>
 #include <gui/modules/text_input.h>
 #include "views/hid_keynote.h"
+#include "views/hid_android_tv.h"
 #include "views/hid_keyboard.h"
 #include "views/hid_numpad.h"
 #include "views/hid_media.h"
@@ -46,6 +48,9 @@ struct Hid {
     Bt* bt;
     Gui* gui;
     NotificationApp* notifications;
+    atomic_bool ble_connected;
+    atomic_bool report_failed;
+    atomic_bool report_alert_pending;
     ViewDispatcher* view_dispatcher;
     SceneManager* scene_manager;
     Submenu* submenu;
@@ -53,6 +58,7 @@ struct Hid {
     TextInput* text_input;
     Popup* popup;
     HidKeynote* hid_keynote;
+    HidAndroidTv* hid_android_tv;
     HidKeyboard* hid_keyboard;
     HidNumpad* hid_numpad;
     HidMedia* hid_media;
@@ -71,24 +77,22 @@ struct Hid {
 void bt_hid_remove_pairing(Hid* app);
 void bt_hid_save_cfg(Hid* app);
 
-// Only BLE has a link to wait for, and a view model field cannot be read behind an #ifdef
-// inside a with_view_model() argument list.
-#ifdef HID_TRANSPORT_BLE
-#define hid_model_connected(model) ((model)->connected)
-#else
-#define hid_model_connected(model) (true)
-#endif
+// Warns once per failure streak. The *_release_all() calls stay out of it: views send them on
+// exit, where a failure is not something the user did.
+bool hid_report_result(Hid* instance, bool success);
 
-void hid_hal_keyboard_press(Hid* instance, uint16_t event);
-void hid_hal_keyboard_release(Hid* instance, uint16_t event);
-void hid_hal_keyboard_release_all(Hid* instance);
+bool hid_hal_is_connected(Hid* instance);
 
-void hid_hal_consumer_key_press(Hid* instance, uint16_t event);
-void hid_hal_consumer_key_release(Hid* instance, uint16_t event);
-void hid_hal_consumer_key_release_all(Hid* instance);
+bool hid_hal_keyboard_press(Hid* instance, uint16_t event);
+bool hid_hal_keyboard_release(Hid* instance, uint16_t event);
+bool hid_hal_keyboard_release_all(Hid* instance);
 
-void hid_hal_mouse_move(Hid* instance, int8_t dx, int8_t dy);
-void hid_hal_mouse_scroll(Hid* instance, int8_t delta);
-void hid_hal_mouse_press(Hid* instance, uint16_t event);
-void hid_hal_mouse_release(Hid* instance, uint16_t event);
-void hid_hal_mouse_release_all(Hid* instance);
+bool hid_hal_consumer_key_press(Hid* instance, uint16_t event);
+bool hid_hal_consumer_key_release(Hid* instance, uint16_t event);
+bool hid_hal_consumer_key_release_all(Hid* instance);
+
+bool hid_hal_mouse_move(Hid* instance, int8_t dx, int8_t dy);
+bool hid_hal_mouse_scroll(Hid* instance, int8_t delta);
+bool hid_hal_mouse_press(Hid* instance, uint16_t event);
+bool hid_hal_mouse_release(Hid* instance, uint16_t event);
+bool hid_hal_mouse_release_all(Hid* instance);

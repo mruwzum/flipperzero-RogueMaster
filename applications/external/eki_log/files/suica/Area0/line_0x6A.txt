@@ -1,0 +1,9 @@
+0x6A,0x03,Osaka Higashi,Shin-Kami,14,0,,おおさか東線,新加美
+0x6A,0x07,Osaka Higashi,JR Nagase,12,0,,おおさか東線,JR長瀬
+0x6A,0x09,Osaka Higashi,JR Shuntokumichi,11,0,JR-F11,おおさか東線,JR俊徳道
+0x6A,0x0B,Osaka Higashi,JR Kawachi-Eiwa,10,0,JR-F10,おおさか東線,JR河内永和
+0x6A,0x0D,Osaka Higashi,Takaida Chuo,9,0,JR-F09,おおさか東線,高井田中央
+0x6A,0x05,JRW Osaka Higashi,Kizuri-Kamikita,0,JR,JR-F13,おおさか東線,衣摺加美北
+0x6A,0x53,JRK Kyushu Shinkansen,Shin-Yatsushiro,0,JR,,九州新幹線,新八代
+0x6A,0x56,JRK Kyushu Shinkansen,Shin-Minamata,0,JR,,九州新幹線,新水俣
+0x6A,0x59,JRK Kyushu Shinkansen,Izumi,0,JR,,九州新幹線,出水

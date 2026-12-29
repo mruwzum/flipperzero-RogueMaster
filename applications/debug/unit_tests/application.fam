@@ -175,6 +175,14 @@ App(
 )
 
 App(
+    appid="test_ibutton",
+    sources=["tests/common/*.c", "tests/ibutton/*.c"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="get_api",
+    requires=["unit_tests"],
+)
+
+App(
     appid="test_bit_lib",
     sources=["tests/common/*.c", "tests/bit_lib/*.c"],
     apptype=FlipperAppType.PLUGIN,
@@ -249,6 +257,14 @@ App(
 App(
     appid="test_args",
     sources=["tests/common/*.c", "tests/args/*.c"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="get_api",
+    requires=["unit_tests"],
+)
+
+App(
+    appid="test_cli_shell",
+    sources=["tests/common/*.c", "tests/cli_shell/*.c"],
     apptype=FlipperAppType.PLUGIN,
     entry_point="get_api",
     requires=["unit_tests"],

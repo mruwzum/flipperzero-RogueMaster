@@ -15,6 +15,7 @@ void subghz_scene_set_type_submenu_callback(void* context, uint32_t index) {
 /* NULL means the type has no row of its own: it only supplies the data for a band offered
    under another row - see set_type_alt_bands in the frequency scene. */
 static const char* const submenu_names[SetTypeMAX] = {
+    [SetTypeAERF] = "AERF",
     [SetTypeAllmatic] = "KL: Allmatic",
     [SetTypeAlutechAT4L] = "Alutech AT4L",
     [SetTypeAlutechAT4N] = "Alutech AT4N",
@@ -31,6 +32,7 @@ static const char* const submenu_names[SetTypeMAX] = {
     [SetTypeCameAtomo] = "CAME Atomo",
     [SetTypeCAMESpace] = "KL: CAME Space",
     [SetTypeCAMETwee] = "CAME TWEE",
+    [SetTypeCAMETwinFM] = "CAME TWIN FM",
     [SetTypeCardinS449FM] = "KL: Cardin S449",
     [SetTypeCenturion] = "KL: Centurion",
     [SetTypeClemsa_Mutancode] = "KL: Clm.Mutancode",
@@ -58,7 +60,9 @@ static const char* const submenu_names[SetTypeMAX] = {
     [SetTypeGSN] = "KL: GSN",
     [SetTypeHCS101] = "KL: HCS101",
     [SetTypeHollarm] = "Hollarm",
+    [SetTypeHoltekHT6P20B] = "Holtek HT6P20B",
     [SetTypeHomeGate] = "KL: HomeGate",
+    [SetTypeHoneywell5834] = "Honeywell 5834-4",
     [SetTypeHormannEcoStar] = "KL: Hor. EcoStar",
     [SetTypeIronLogic] = "KL: IronLogic",
     [SetTypeIronLogicSmart] = "KL: IronLogic SM",
@@ -74,6 +78,7 @@ static const char* const submenu_names[SetTypeMAX] = {
     [SetTypeNiceMHouse] = "KL: Mhouse",
     [SetTypeMonarch] = "KL: Monarch",
     [SetTypeMotorline] = "KL: Motorline",
+    [SetTypeNeroRadio] = "Nero Radio",
     [SetTypeNiceFlo12bit] = "Nice Flo 12bit",
     [SetTypeNiceFlo24bit] = "Nice Flo 24bit",
     [SetTypeNiceFlorS] = "Nice FloR-S",
@@ -85,7 +90,9 @@ static const char* const submenu_names[SetTypeMAX] = {
     [SetTypeNordIce] = "Nord ICE",
     [SetTypeNormstahl] = "KL: Normstahl",
     [SetTypeNovoferm] = "KL: Novoferm",
+    [SetTypePecinin] = "KL: Pecinin",
     [SetTypePhantomHiland] = "KL:Phantom(Hiland)",
+    [SetTypePPA] = "PPA",
     [SetTypePrastel] = "Prastel",
     [SetTypePricenton] = "Princeton",
     [SetTypeProteco] = "Proteco",
@@ -93,6 +100,8 @@ static const char* const submenu_names[SetTypeMAX] = {
     [SetTypePujol_Vario] = "KL: Pujol Vario",
     [SetTypeReversRB2] = "Revers RB2",
     [SetTypeRoger] = "Roger",
+    [SetTypeRosh] = "KL: Rosh",
+    [SetTypeRossi] = "KL: Rossi",
     [SetTypeSeav] = "KL: Seav",
     [SetTypeSecPlus_v1] = "Security+1.0",
     [SetTypeSecPlus_v2] = "Security+2.0",
@@ -113,26 +122,11 @@ void subghz_scene_set_type_on_enter(void* context) {
     SubGhz* subghz = context;
 
     for(SetType i = 0; i < SetTypeMAX; i++) {
-        if(i == SetTypeNiceOCodeOne || i == SetTypeNiceOCodeCert) continue;
         if(!submenu_names[i]) {
             continue;
         }
         submenu_add_item(
             subghz->submenu, submenu_names[i], i, subghz_scene_set_type_submenu_callback, subghz);
-        if(i == SetTypeNiceOCode) {
-            submenu_add_item(
-                subghz->submenu,
-                submenu_names[SetTypeNiceOCodeOne],
-                SetTypeNiceOCodeOne,
-                subghz_scene_set_type_submenu_callback,
-                subghz);
-            submenu_add_item(
-                subghz->submenu,
-                submenu_names[SetTypeNiceOCodeCert],
-                SetTypeNiceOCodeCert,
-                subghz_scene_set_type_submenu_callback,
-                subghz);
-        }
     }
 
     submenu_set_selected_item(
@@ -321,6 +315,42 @@ bool subghz_scene_set_type_generate_protocol_from_infos(SubGhz* subghz) {
             gen_info.prastel.btn,
             gen_info.prastel.cnt);
         break;
+    case GenPPA:
+        generated_protocol = subghz_txrx_gen_ppa_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.ppa.serial,
+            gen_info.ppa.btn,
+            gen_info.ppa.cnt);
+        break;
+    case GenNeroRadio:
+        generated_protocol = subghz_txrx_gen_nero_radio_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.nero_radio.serial,
+            gen_info.nero_radio.btn,
+            gen_info.nero_radio.flags);
+        break;
+    case GenAERF:
+        generated_protocol = subghz_txrx_gen_aerf_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.aerf.serial,
+            gen_info.aerf.btn,
+            gen_info.aerf.cnt,
+            gen_info.aerf.installer_byte);
+        break;
+    case GenHoneywell:
+        generated_protocol = subghz_txrx_gen_honeywell_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.honeywell.serial,
+            gen_info.honeywell.btn);
+        break;
     default:
         furi_crash("Not implemented");
         break;
@@ -328,6 +358,8 @@ bool subghz_scene_set_type_generate_protocol_from_infos(SubGhz* subghz) {
 
     if(generated_protocol) {
         subghz_file_name_clear(subghz);
+        scene_manager_set_scene_state(
+            subghz->scene_manager, SubGhzSceneSaveName, SubGhzCustomEventManagerSet);
         scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSaveName);
     } else {
         furi_string_set(subghz->error_str, "Function requires\nan SD card with\nfresh databases.");
@@ -355,6 +387,15 @@ bool subghz_scene_set_type_proceed(SubGhz* subghz) {
     }
 
     if(subghz->add_manually_scene_state == SubmenuIndexAddManually) {
+        if((subghz->gen_info->type == GenAERF) && subghz->gen_info->aerf.custom_byte) {
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetSeed);
+            return true;
+        }
+        // Each button of the fob is a file of its own, so there is no default one
+        if(subghz->gen_info->type == GenHoneywell) {
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetButton);
+            return true;
+        }
         generated_protocol = subghz_scene_set_type_generate_protocol_from_infos(subghz);
     } else if(subghz->add_manually_scene_state == SubmenuIndexAddManuallyAdvanced) {
         switch(subghz->gen_info->type) {
@@ -379,6 +420,10 @@ bool subghz_scene_set_type_proceed(SubGhz* subghz) {
         case GenPhoenixV2: // Serial (u32), Counter (u16)
         case GenPrastel: // Serial (u32), Button (u8), Counter (u16)
         case GenBelKorn: // Serial (u36), Button (u8), Counter (u16)
+        case GenPPA: // Serial (u22), Button (u2), Counter (u11)
+        case GenNeroRadio: // Serial (u24), Button (u8)
+        case GenAERF: // Serial (u28), Button (u4), Counter (u16), optional installer byte (u8)
+        case GenHoneywell: // Serial (u20), Button (from a menu)
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetSerial);
             break;
         }
@@ -398,6 +443,7 @@ bool subghz_scene_set_type_on_event(void* context, SceneManagerEvent event) {
         return false;
     }
     scene_manager_set_scene_state(subghz->scene_manager, SubGhzSceneSetType, event.event);
+    scene_manager_set_scene_state(subghz->scene_manager, SubGhzSceneSetFreq, 0);
 
     // The band comes next, and it can pick another variant's data, so nothing is filled here
     scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetFreq);

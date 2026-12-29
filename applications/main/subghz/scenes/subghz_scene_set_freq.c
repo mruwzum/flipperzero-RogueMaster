@@ -3,8 +3,10 @@
 
 typedef enum {
     Band433_92AM650,
+    Band433_92FM238,
     Band433_92FM12K,
     Band433_42AM650,
+    Band434_42AM650,
     Band434_42FM476,
     Band434_42FM12K,
     Band868_35AM650,
@@ -15,6 +17,7 @@ typedef enum {
     Band300_00AM650,
     Band310_00AM650,
     Band315_00AM650,
+    Band345_00AM650,
     Band390_00AM650,
     Band430_50AM650,
     BandCount,
@@ -31,8 +34,10 @@ typedef struct {
    head the picker; the others stay reachable for an installation that uses an odd one. */
 static const SetTypeBand set_type_bands[BandCount] = {
     [Band433_92AM650] = {433920000, "AM650", "433.92 AM650"},
+    [Band433_92FM238] = {433920000, "FM238", "433.92 FM238"},
     [Band433_92FM12K] = {433920000, "FM12K", "433.92 FM12K"},
     [Band433_42AM650] = {433420000, "AM650", "433.42 AM650"},
+    [Band434_42AM650] = {434420000, "AM650", "434.42 AM650"},
     [Band434_42FM476] = {434420000, "FM476", "434.42 FM476"},
     [Band434_42FM12K] = {434420000, "FM12K", "434.42 FM12K"},
     [Band868_35AM650] = {868350000, "AM650", "868.35 AM650"},
@@ -43,6 +48,7 @@ static const SetTypeBand set_type_bands[BandCount] = {
     [Band300_00AM650] = {300000000, "AM650", "300.00 AM650"},
     [Band310_00AM650] = {310000000, "AM650", "310.00 AM650"},
     [Band315_00AM650] = {315000000, "AM650", "315.00 AM650"},
+    [Band345_00AM650] = {345000000, "AM650", "345.00 AM650"},
     [Band390_00AM650] = {390000000, "AM650", "390.00 AM650"},
     [Band430_50AM650] = {430500000, "AM650", "430.50 AM650"},
 };
@@ -62,6 +68,8 @@ static const SetTypeAltBand set_type_alt_bands[] = {
     {SetTypeCAME12bit, Band868_35AM650, SetTypeCAME12bit},
     {SetTypeCAME24bit, Band868_35AM650, SetTypeCAME24bit},
     {SetTypeCameAtomo, Band868_35AM650, SetTypeCameAtomo},
+    {SetTypeCAMETwee, Band433_92FM238, SetTypeCAMETwee},
+    {SetTypeCAMETwinFM, Band433_92AM650, SetTypeCAMETwinFM},
     {SetTypeComunello, Band868_35AM650, SetTypeComunello},
     {SetTypeDoorHan, Band315_00AM650, SetTypeDoorHan},
     {SetTypeErreka, Band868_35AM650, SetTypeErreka},
@@ -84,11 +92,26 @@ static const SetTypeAltBand set_type_alt_bands[] = {
 /* Rebuilt on every entry, so the row's own bands lead and the item index can address them. */
 static uint8_t band_order[BandCount];
 
-static void subghz_scene_set_freq_submenu_callback(void* context, uint32_t index) {
-    SubGhz* subghz = context;
+typedef struct {
+    const char* name;
+    uint8_t installer_byte;
+    bool custom;
+} AerfMfOption;
 
-    view_dispatcher_send_custom_event(subghz->view_dispatcher, index);
-}
+static const AerfMfOption aerf_mf_options[] = {
+    {"Otros", 0x00, false},
+    {"Otros2", 0x0F, false},
+    {"Collbaix", 0x0A, false},
+    {"Hy-dom", 0x0E, false},
+    {"Medva", 0x10, false},
+    {"Motorgate", 0x4F, false},
+    {"Sabutom", 0x17, false},
+    {"Temp", 0x15, false},
+    {"VDS", 0x12, false},
+    {"Custom byte", 0x00, true},
+};
+
+static uint8_t aerf_mf_selected = 0;
 
 static SetType subghz_scene_set_freq_row(SubGhz* subghz) {
     return scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSetType);
@@ -97,6 +120,22 @@ static SetType subghz_scene_set_freq_row(SubGhz* subghz) {
 void subghz_scene_set_freq_on_enter(void* context) {
     SubGhz* subghz = context;
     SetType row = subghz_scene_set_freq_row(subghz);
+
+    if((row == SetTypeAERF) &&
+       (scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSetFreq) == 0)) {
+        submenu_set_header(subghz->submenu, "AERF MF");
+        for(uint8_t i = 0; i < COUNT_OF(aerf_mf_options); i++) {
+            submenu_add_item(
+                subghz->submenu,
+                aerf_mf_options[i].name,
+                i,
+                subghz_scene_set_type_submenu_callback,
+                subghz);
+        }
+        submenu_set_selected_item(subghz->submenu, aerf_mf_selected);
+        view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdMenu);
+        return;
+    }
 
     /* Which band a system generates on is part of its data, so fill it to read that. The band
        picked here decides which variant gets filled for good. */
@@ -126,13 +165,15 @@ void subghz_scene_set_freq_on_enter(void* context) {
     }
     furi_check(count == BandCount);
 
-    submenu_set_header(subghz->submenu, subghz_set_type_name(row));
+    submenu_set_header(
+        subghz->submenu,
+        (row == SetTypeAERF) ? aerf_mf_options[aerf_mf_selected].name : subghz_set_type_name(row));
     for(uint8_t i = 0; i < BandCount; i++) {
         submenu_add_item(
             subghz->submenu,
             set_type_bands[band_order[i]].name,
             i,
-            subghz_scene_set_freq_submenu_callback,
+            subghz_scene_set_type_submenu_callback,
             subghz);
     }
 
@@ -141,12 +182,33 @@ void subghz_scene_set_freq_on_enter(void* context) {
 
 bool subghz_scene_set_freq_on_event(void* context, SceneManagerEvent event) {
     SubGhz* subghz = context;
+    SetType row = subghz_scene_set_freq_row(subghz);
+
+    if(row == SetTypeAERF) {
+        const uint32_t state =
+            scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSetFreq);
+        if((event.type == SceneManagerEventTypeBack) && (state == 1)) {
+            scene_manager_set_scene_state(subghz->scene_manager, SubGhzSceneSetFreq, 0);
+            submenu_reset(subghz->submenu);
+            subghz_scene_set_freq_on_enter(subghz);
+            return true;
+        }
+        if((event.type == SceneManagerEventTypeCustom) && (state == 0)) {
+            if(event.event >= COUNT_OF(aerf_mf_options)) {
+                return false;
+            }
+            aerf_mf_selected = (uint8_t)event.event;
+            scene_manager_set_scene_state(subghz->scene_manager, SubGhzSceneSetFreq, 1);
+            submenu_reset(subghz->submenu);
+            subghz_scene_set_freq_on_enter(subghz);
+            return true;
+        }
+    }
 
     if((event.type != SceneManagerEventTypeCustom) || (event.event >= BandCount)) {
         return false;
     }
 
-    SetType row = subghz_scene_set_freq_row(subghz);
     uint8_t band = band_order[event.event];
 
     SetType data = row;
@@ -160,6 +222,10 @@ bool subghz_scene_set_freq_on_event(void* context, SceneManagerEvent event) {
     subghz_scene_set_type_fill(subghz, data);
     subghz->gen_info->freq = set_type_bands[band].freq;
     subghz->gen_info->mod = set_type_bands[band].mod;
+    if(row == SetTypeAERF) {
+        subghz->gen_info->aerf.installer_byte = aerf_mf_options[aerf_mf_selected].installer_byte;
+        subghz->gen_info->aerf.custom_byte = aerf_mf_options[aerf_mf_selected].custom;
+    }
 
     return subghz_scene_set_type_proceed(subghz);
 }

@@ -37,6 +37,9 @@ typedef enum {
     MenuStyle3D,
     MenuStyleTerminal,
     MenuStyleEurocorp,
+    MenuStyleCompactAppGrid,
+    MenuStyleAppGridShelf,
+    MenuStyleSnowfall,
     MenuStyleCount,
 } MenuStyle;
 
@@ -69,6 +72,12 @@ static inline const char* cfw_menu_style_get_plugin_name(MenuStyle style) {
         return "menu_style_terminal.fal";
     case MenuStyleEurocorp:
         return "menu_style_eurocorp.fal";
+    case MenuStyleCompactAppGrid:
+        return "menu_style_compact_app_grid.fal";
+    case MenuStyleAppGridShelf:
+        return "menu_style_app_grid_shelf.fal";
+    case MenuStyleSnowfall:
+        return "menu_style_snowfall.fal";
     default:
         return NULL;
     }
@@ -151,6 +160,7 @@ typedef struct {
     uint32_t game_start_point;
     uint32_t start_point;
     bool lock_menu_type;
+    bool quick_access_selector; // false: Game Mode, true: Stealth Mode
 } CFWSettings;
 
 void cfw_settings_save(void);

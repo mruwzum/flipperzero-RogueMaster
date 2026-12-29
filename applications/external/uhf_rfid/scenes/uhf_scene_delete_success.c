@@ -10,7 +10,7 @@ void uhf_scene_delete_success_on_enter(void* context) {
 
     // Setup view
     Popup* popup = uhf_app->popup;
-    popup_set_icon(popup, 0, 2, &I_DolphinMafia_119x62);
+    popup_set_icon(popup, 0, 2, &I_DolphinMafia_115x62);
     popup_set_header(popup, "Deleted", 83, 19, AlignLeft, AlignBottom);
     popup_set_timeout(popup, 1500);
     popup_set_context(popup, uhf_app);
@@ -25,8 +25,12 @@ bool uhf_scene_delete_success_on_event(void* context, SceneManagerEvent event) {
 
     if(event.type == SceneManagerEventTypeCustom) {
         if(event.event == UHFCustomEventViewExit) {
+            // reopen the file browser so the next tag can be picked
             consumed = scene_manager_search_and_switch_to_previous_scene(
-                uhf_app->scene_manager, UHFSceneStart);
+                uhf_app->scene_manager,
+                scene_manager_has_previous_scene(uhf_app->scene_manager, UHFSceneFileSelect) ?
+                    UHFSceneFileSelect :
+                    UHFSceneStart);
         }
     }
     return consumed;

@@ -1,0 +1,14 @@
+App(
+    appid="codex_quotas",
+    name="Codex Quotas",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="codex_quotas_app",
+    sources=["codex_quotas.c", "quota_protocol.c"],
+    stack_size=3072,
+    fap_icon="quota.png",
+    fap_category="Tools",
+    fap_author="MrOlim7",
+    fap_weburl="https://github.com/MrOlim7/codex-quotas-flipper",
+    fap_version="1.5",
+    fap_description="Shared ChatGPT and Codex quota over USB or Wi-Fi",
+)

@@ -4,6 +4,7 @@
 #include <applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h>
 #include <lib/subghz/devices/cc1101_int/cc1101_int_interconnect.h>
 #include <lib/subghz/blocks/custom_btn.h>
+#include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/protocols/bin_raw.h>
 #include <lib/subghz/protocols/keeloq.h>
 #include <lib/subghz/protocols/hormann.h>
@@ -776,8 +777,6 @@ void subghz_txrx_speaker_on(SubGhzTxRx* instance) {
             if(!instance->debug_pin_state) {
                 subghz_devices_set_async_mirror_pin(instance->radio_device, &gpio_speaker);
             }
-        } else {
-            instance->speaker_state = SubGhzSpeakerStateDisable;
         }
     }
 }
@@ -1026,6 +1025,9 @@ void subghz_txrx_reset_dynamic_and_custom_btns(SubGhzTxRx* instance) {
     faac_slh_reset_prog_mode();
 
     subghz_custom_btns_reset();
+
+    // A scene left with the button held gets no release, and the flag outlives the app
+    subghz_block_generic_global.endless_tx = false;
 }
 
 SubGhzReceiver* subghz_txrx_get_receiver(SubGhzTxRx* instance) {
@@ -1070,7 +1072,14 @@ const char* subghz_txrx_set_preset_internal(
     //Grab the prset name.
     SubGhzSetting* setting = subghz_txrx_get_setting(instance);
     const char* preset_name = subghz_setting_get_preset_name(setting, index);
-    subghz_setting_set_default_frequency(setting, frequency);
+    // Keep the listed default when the active preset uses a manually entered frequency.
+    size_t frequency_count = subghz_setting_get_frequency_count(setting);
+    for(size_t i = 0; i < frequency_count; i++) {
+        if(subghz_setting_get_frequency(setting, i) == frequency) {
+            subghz_setting_set_default_frequency(setting, frequency);
+            break;
+        }
+    }
 
     //Get the preset data now so we can set TX power.
     uint8_t* preset_data = subghz_setting_get_preset_data(setting, index);

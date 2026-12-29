@@ -1,8 +1,164 @@
 # GTA VI Companion — Additional sources
 
-Additional third-party guides, maps and walkthroughs referenced by the app. These are community reports, not official game data; verify the actual pickup, unlock or completion counter in-game. Main instructions are in [README.md](README.md). Internal comparisons are in [extra.md](extra.md).
+Additional maps, guides and walkthroughs for the app’s gameplay references. Main instructions are in [README.md](README.md). Catalog comparisons and unresolved locations are in [extra.md](extra.md).
 
-## Money-glitch sources
+## December 2026 updates and workarounds
+
+### Game updates
+
+- [Rockstar launch notes](https://support.rockstargames.com/articles/sN5pEdFYZdlvijKXd6xpJ/grand-theft-auto-vi-launch-updates-ps5-xbox-series-x-or-s) — November 23 fixes.
+- [Rockstar title update notes](https://support.rockstargames.com/articles/2Xfk96a8GyQSMKFrogTzNL/gtavi-title-update-930-087-001-notes-ps5-xbox-series-x-or-s) — December 8 and November 30 entries under a shared heading.
+- [Console version table and mission recovery](https://solucemode.com/en/guides/gta-6-patch-notes/) · [In-game build numbers and PS5 versions](https://dswiipspwikips3.jp/gta6/update/) · [December 26 version check](https://leonidawaypoint.com/news/gta-6-patch-1-004-fake-notes).
+
+### Player workarounds
+
+- [Story, equipment and garage issues](https://gtaplaybook.com/gta6/answers/known-bugs/) · [Raul’s call, Bird in the Hand and the Xbox lure prompt](https://ggforums.com/guides/gta-6-hints/fixes).
+- [Empty wardrobe after the chapter change](https://www.reddit.com/r/GTAVI/comments/1y9p3ld/chapter_5_wardrobe_not_working/) · [Xbox lure prompt and full restart](https://www.reddit.com/r/GTA6/comments/1yr3v28/lure_message_on_screen_every_time_now_when/).
+- [Scooter Bros icons, physical storage and manual sales](https://www.reddit.com/r/GTA6/comments/1ypl270/serious_scooter_bros_bug_affecting_active/) · [Xbox 1.0.3.1 vehicle symptoms](https://www.reddit.com/r/GTA6unmoderated/comments/1yuskdv/xbox_series_x_1031_anyone_else_hit_this_poststory/).
+
+### Gameplay tests
+
+- [December 27 Emerald Springs setup](https://vicepulse.org/t/gta6-emerald-springs-hot-dog-money-glitch) · [Leonida Heat video](https://www.youtube.com/watch?v=buWXbQ4auFY) · [Hot dog bag method](https://www.youtube.com/watch?v=xKpc5oMNRHw). The payout and precise timing lack independent verification.
+- [Sky Ride and cart location](https://gtaafterdark.com/guides/street-food-106/) · [Lakeside cart landmark](https://gtajim.com/locations/place/street-food-106/) · [Camera 3 controls](https://www.gta6maxxing.com/content/gta-6-change-camera-distance-and-height).
+- [Vehicle swap and Scooter Bros check](https://comicbook.com/gaming/feature/gta-6-trunk-storage-glitch-gives-any-car-10-slots/) · [PMP 700 storage tests](https://gta6walk.com/guides/trunk-storage-glitch/) · [Switch counts and registration](https://heistlounge.com/news/gta-6-van-storage-swap-glitch-10-slots-any-car).
+- [Ten-slot cargo vans](https://gta6smash.com/guides/gta-6-most-trunk-storage-best-van/) · [Switching controls and Coffee Break](https://games.gg/grand-theft-auto-vi/guides/grand-theft-auto-6-how-to-switch-characters-between-jason-and-lucia/).
+- [Peacock Bay bank test](https://www.pushsquare.com/news/2026/12/looking-for-gta-6-collectible-cards-the-search-is-over-with-this-simple-exploit) · [Storage room and reset interval](https://www.taishgaming.com/guides/gta-6-collectible-cards-hamlet).
+- [December 21 ladder, cover and drone tests](https://www.gamesradar.com/games/grand-theft-auto/gta-6-money-glitch/) · [Solo ladder positioning](https://www.reddit.com/r/gtaglitches/comments/1yncr8m/new_solo_stash_bag_dupe_money_glitch/).
+- [Rooftop resale and bag values by loot mix](https://gta6walk.com/guides/glitches-and-exploits/) — the December 17 amounts came from earlier duplication tests. The December 19 rooftop route is a separate demonstration.
+- [Cottonmouth route and pickup values](https://www.gtaboom.com/how-to-farm-respawning-cocaine-from-the-swamp-car-near-cottonmouth-in-gta-6-4c22) · [Xbox Series S test and locked trunk after leaving](https://www.reddit.com/r/gtaglitches/comments/1yjb23m/new_gta_6_stash_bag_glitch_new_method_post_patch/).
+- [Port Gellhorn church lot](https://games.gg/grand-theft-auto-vi/guides/grand-theft-auto-6-loot-glitch-location-port-gellhorn-church-trucks/) · [Church landmarks and case resets](https://buckme.pro/en/articles/glitch-na-dengi-v-gta-6-gruzoviki-u-tserkvi-port-gellhorn).
+- [Belpoint truck location and WAiNK scan](https://www.magicgameworld.com/where-to-find-the-flamingo-bobcat-on-belpoint-in-gta-6/) · [December 23 refill route and missing truck](https://www.reddit.com/r/gtaglitches/comments/1ysmnbv/gta_6_money_glitch_after_patch_belpoint_flamingo/).
+- [Garage News app method](https://www.reddit.com/r/gtaglitches/comments/1yjo7db/gta_6_a_new_working_first_person_mode_glitch/) · [December 23 Xbox Series X camera variation](https://www.youtube.com/watch?v=up6DtwW3MfI).
+
+### Stunts and vehicles
+
+- [Bridge aircraft and difficulty](https://www.gtavice.net/guides/under-the-bridges) · [Aircraft selection and clearance](https://gtaplaybook.com/gta6/answers/under-the-bridge/)
+- [Knife flight approach directions](https://gtaplaybook.com/gta6/answers/knife-flights/) · [PS5 and Xbox flight controls](https://gtaplaybook.com/gta6/guides/flying-a-plane/)
+- [Stunt jump walkthroughs](https://www.gtavice.net/guides/stunt-jumps) · [Ramp directions and landings](https://gtaplaybook.com/gta6/answers/stunt-jumps/) · [HarryNinetyFour video chapters](https://gridvids.com/harryninetyfour/gta-6-all-stunt-jumps-locations-guide-stunt-spots)
+- [BASE jump starts and par times](https://www.gtavice.net/guides/base-jumps) · [Roof access and targets](https://gtaplaybook.com/gta6/answers/base-jumps/). The two lists differ on The Borough and Sahara Tower. The app retains 0:30 and 0:34 respectively.
+- [Stock cargo slots by variant](https://mygtamap.com/vehicles/most-storage/) · [Standout security and prices](https://leonidalab.com/standout-vehicles/). Existing condition-specific quotes take precedence over the price list.
+
+## Exploit and collection references
+
+- [GTA6GPS meteorite coordinates](https://gta6gps.com/map/game/meteorites) — compare coordinate pairs with existing landmark searches.
+- [Meteorite pickup and BURG walkthrough](https://heistnotes.net/guides/meteorites/) — five cave fragments, tower, bridge and wreck landmarks.
+- [Legendary hunt guide](https://missedingame.com/gta6/guides/legendary-animals) — secret hunt prerequisites and payout ranges through 1.003.000.
+- [Animal log](https://vifieldguide.com/guides/animal-log/) — alternate party-house direction and mangrove pond encounter.
+
+- [327-marker meteorite coordinate directory](https://leonidamapa.com/en/guide/meteorites) — map positions are search references, not verified pickups.
+- [Selkie Hole illustrated branch route](https://chatexploded.com/locations/explorers-knife-selkie-hole/) — compare the written branch breakdown with the five-entry checklist; its total is inconsistent.
+- [Animal-log order and special encounters](https://rockstarreport.com/features/gta-6-animals-list-locations-study-guide) — Dodo and Karkinos identities, encounter areas and Study guidance.
+
+- [Costumed pet encounter routes](https://www.gtaboom.com/gta-6-unique-animals-guide-e304)
+- [Gomez revival and Zombie Deer](https://www.gtaboom.com/gta-6-gomez-pet-cemetery-easter-egg-dbeb)
+- [Five-fragment Selkie Hole route](https://heistnotes.net/locations/meteorites-selkie-hole/)
+
+- [Numbered county flamingo route](https://gtaplaybook.com/gta6/answers/cocaine-flamingos/)
+- [Meteorite individual map directory](https://vice-city.app/collectibles/meteorites)
+
+- [Numbered flamingo maps](https://gtaculture.com/map/cocaine-flamingos)
+- [Meteorite location directory](https://gtatown.com/map/meteorites)
+
+- [Bret’s numbered hunting areas](https://gtaculture.com/map/bret-hunting-areas)
+- [Alternative fishing areas and lure comparison](https://gta6playertracker.com/en/encyclopedia/animals/fish-species)
+
+- [Individual watch maps and encounter alternatives](https://vice-city.app/collectibles/luxury-watches)
+- [Watch reward and encounter map directory](https://leonidex.app/collectibles/luxury-watches/)
+
+- [Watch roster, finishes and character wardrobes](https://beebom.com/gta-6-luxury-watches-locations/)
+- [Watch location comparison](https://www.gta6zoom.com/en/collectibles/gta-6-34-luxury-watches-locations-styles/)
+- [Item-specific community watch maps](https://gtatown.com/map/watches)
+- [Domestobot controls and map](https://map.informant.gg/places/luxury-watch-crowex-submerge-domestobot)
+
+- [Throwback vehicle pickups](https://www.powerpyx.com/gta-6-throwback-standout-vehicle-locations/)
+- [Driveshaft Famous pickups](https://www.powerpyx.com/gta-6-driveshaft-famous-standout-vehicle-locations/)
+- [Topper vehicle pickups](https://www.powerpyx.com/gta-6-topper-standout-vehicle-locations/)
+- [Pedal Power pickups](https://www.powerpyx.com/gta-6-pedal-power-standout-vehicle-locations/)
+- [Weapon location directory](https://gtaforever.com/gta-6/map/unique-weapon/)
+- [Watch pickup walkthrough](https://www.gta6heists.com/money/luxury-watches)
+- [Wildlife habitat directory](https://gatorlinehq.com/wildlife.html)
+- [December 11 partner handoff compatibility](https://www.vicevaulted.com/d/gta6-hand-over-bag-stash-duplication-glitch)
+- [December 11-12 money exploit compatibility](https://gta6zero.com/en/guides/gta-6-money-glitches-in-december-which-still-work-after-the-december-8-patch)
+
+- [130 named weapon variants](https://www.powerpyx.com/gta-6-all-weapons/)
+- [Weapon identity and pickup aliases](https://gta6neonmap.com/en/weapons/)
+- [Ultra-Luxe acquisition locations](https://www.powerpyx.com/gta-6-ultra-luxe-standout-vehicle-locations/)
+- [Law & Order vehicle locations](https://www.powerpyx.com/gta-6-law-order-standout-vehicle-locations/)
+- [Street Racer locations](https://www.powerpyx.com/gta-6-street-racer-standout-vehicle-locations/)
+- [Hot Rod locations](https://www.powerpyx.com/gta-6-hot-rods-standout-vehicle-locations/)
+- [Clout Chaser locations](https://www.powerpyx.com/gta-6-clout-chaser-standout-vehicle-locations/)
+- [Snapmatic animal locations and delivery](https://gtaplaybook.com/gta6/answers/snapmatic-animals/)
+- [Animal-log encounter directory](https://rockstarreport.com/features/gta-6-animals-list-locations-study-guide)
+- [Scooter Bros delivery tests and narcotics values](https://www.vicevaulted.com/d/gta6-scooter-bros-car-duplication-glitch)
+
+- [December 11 crouch handoff and observed bag values](https://sixstash.com/n/265)
+- [No-cover handoff demonstrations](https://vicepulse.org/t/gta-6-stash-bag-dupe-glitch-without-a-wall-hand-over-bag)
+- [Individual alternate weapon maps](https://gta6map.city/locations/unique-weapon/)
+- [Individual weapon atlas](https://www.gta6decoder.com/en/weapons/)
+- [Night airstrip weapon pickup](https://gtaafterdark.com/guides/guide-midlife-crisis-vf5/)
+- [Watch location and finish comparison](https://www.gtabase.com/gta-6/map/?feature=luxury-watch)
+- [Domestobot encounter map](https://gta6playertracker.com/en/map/place/1227-domestobot)
+
+- [Rare wildlife and roadside encounters](https://leonidawikis.com/en/wildlife)
+
+- [Weapon marker directory](https://gta6gps.com/map/game/weapon-variants)
+- [Style unlock marker directory](https://gta6gps.com/map/game/style-unlocks)
+- [December 11 fence payment discussion](https://www.reddit.com/r/GTA6/comments/1yi2sv9/why_does_tyrone_and_yasmani_pay_me_less/)
+- [December 9 vehicle and cover duplication](https://sixstash.com/n/254)
+
+- [December 11 cover handoff](https://gtainsider.app/article/gta-6-new-stash-bag-money-glitch-after-patch)
+- [Remote trunk sale and vehicle copy methods](https://gtatown.com/news/gta-6-money-glitches-still-work-after-the-december-8-patch)
+- [December 10 exploit compatibility](https://www.gamesradar.com/games/grand-theft-auto/gta-6-money-glitch/)
+- [Illustrated weapon pickups](https://space4games.com/en/games-en/gta-6-unique-weapons-locations-stats/)
+- [Watch locations and character ownership](https://space4games.com/en/games-en/gta-6-luxury-watches-locations/)
+- [Named Standout locations](https://gtaplaybook.com/gta6/answers/standout-vehicles/)
+- [Hunting locations](https://www.gtabase.com/gta-6/map/?feature=hunting)
+
+## December 8–11, 2026 exploit compatibility
+
+- [Xbox Series S handoff loot observations and timing](https://www.reddit.com/r/gtaglitches/comments/1ygx9yy/new_gta_6_stash_bag_money_glitch_gta_6_works/)
+- [December 10 bag value and fence payout test](https://damnmodz.com/wiki/gta-6/guides/money-glitch/)
+- [December 8 shadow bag negative test](https://www.youtube.com/watch?v=Z3V9zlEZLqQ)
+- [Yasmani historical ghost bag resale](https://www.vicehunters.com/find/invisible-bag-resell)
+- [Scooter Bros December 8 footage](https://www.youtube.com/watch?v=zr47wwOGo6I)
+- [Scooter Bros version evidence](https://vicecity.fyi/gta-6-money-guide)
+- [Euroform December 11 demonstration](https://www.reddit.com/r/gtaglitches/comments/1yhy1mj/gta_6_new_invisibilitysemi_godmode_glitch_that/)
+- [Garage first-person compatibility](https://rockstarreport.com/features/gta-6-first-person-glitch-ps5-xbox-guide)
+
+## Weapon, watch, vehicle and wildlife locations
+
+- [Named weapon map and shared pickups](https://gta6gps.com/guides/weapons)
+- [130-variant guide and edition interpretation](https://outputlag.com/guides/gta-6-unique-weapons-locations/)
+- [Style unlock maps](https://gta6gps.com/map/game/style-unlocks)
+- [December map additions](https://gta6gps.com/map/whats-new)
+- [Gertrude doghouse](https://gta6-life.com/en/guides/gta-6-braithwaite-manor-doghouse/)
+- [Power plant wildlife](https://thegameswiki.com/gta6/wiki/th-power-station)
+- [Pet encounter areas](https://gta6guides.cc/guides/gta-6-cats-and-dogs/)
+
+- [December 10–11 partner cover duplication hands-on test](https://www.gamesradar.com/games/grand-theft-auto/gta-6-fans-discover-new-stash-bag-money-glitch-just-2-days-after-rockstar-killed-the-last-one-ive-tried-it-but-its-harder-to-pull-off/)
+- [December 9 partner cover handoff guide](https://www.vice.com/en/article/gta-6-money-glitch-after-patch/)
+- [December 8 PS5 stationary bag loop retest](https://www.gamesradar.com/games/grand-theft-auto/it-took-19-days-but-rockstar-has-finally-killed-gta-6s-stash-bag-money-exploit/)
+- [December 10 animation-timed duplication footage](https://www.youtube.com/watch?v=S6w3besTY3A)
+- [December 10 additional gameplay index](https://vicepulse.org/t/gta6-postpatch-solo-stash-bag-duplication-purebred)
+- [December 9–11 partner cover and crouch timing](https://www.reddit.com/r/gtaglitches/comments/1ygx9yy/new_gta_6_stash_bag_money_glitch_gta_6_works/)
+- [December 10 handoff troubleshooting](https://damnmodz.com/wiki/gta-6/guides/money-glitch/)
+- [December 9 Scooter Bros footage index](https://heistlounge.com/tools/money-methods)
+- [Trunk duplication status claim, December 10](https://askpal.ca/guides/glitches-and-bugs/)
+- [Older invisible bag resale method](https://www.vicehunters.com/find/invisible-bag-resell)
+- [December 10 remote drop-off payment issue](https://gta6bugs.com/bugs/gta-6-yasmanis-drop-off-doesnt-pay-for-the-bags-551)
+
+## November 30, 2026 patch compatibility (historical)
+- [Rockstar title update 930.087.001](https://support.rockstargames.com/articles/2Xfk96a8GyQSMKFrogTzNL/gtavi-title-update-930-087-001-notes-ps5-xbox-series-x-or-s)
+- [Insider Gaming — post-update stash bag test](https://insider-gaming.com/is-gta-6-money-glitch-fixed-gta-update/)
+- [December 1 player reports — Hamlet reset patched, stash duplication working](https://www.reddit.com/r/GTAVI/comments/1y9yx10/so_they_have_patched_the_money_glitch/)
+- [Insider Gaming — Mandy house phone clip reproduced after update](https://insider-gaming.com/how-to-glitch-mandys-house-gta-6/)
+- [Power Up Gaming — wardrobe exploit patch status](https://powerupgaming.co.uk/2026/11/30/gta-6-nudity-glitches/)
+- [Dot Esports — alternate loot and fence selection](https://dotesports.com/gta/guides/gta-6-money-glitch-cocaine-duplication)
+
+- [December 1 reports — bag value reset and Hamlet closure](https://www.reddit.com/r/GTA6unmoderated/comments/1y9shd6/any_other_gang_free_glitch_still_present/)
+- [Scooter Bros car duplication — recording build unconfirmed](https://digitalnexus.pl/en/gta-6/car-duplication-glitch/)
+
+## Money-glitch sources (historical; warehouse reset reports predate current patch)
 
 - [Insider Gaming - stash bag cash duplication, single and two bags (Nov 27)](https://insider-gaming.com/how-to-gta-6-money-glitch-stash-bag-duplication/)
 - [GTA6.house - drop/pickup controls, cycle cap and fencing](https://gta6.house/guides/gta-6-stash-bag-duplication-money-glitch)
@@ -520,7 +676,7 @@ Additional third-party guides, maps and walkthroughs referenced by the app. Thes
 - [Burning Cypher](https://gtatown.com/garage/vehicles/burning-cypher)
 - [Flipside Enduro](https://gtatown.com/garage/vehicles/flipside-enduro)
 - [GTA Town 29-marker style map](https://gtatown.com/collectibles/style-magazines)
-- [GTA Town source audit](https://gtatown.com/locations/americas-next-top-hooker-card-beverly-card-americas-next-top-hooker-020)
+- [Beverly card location](https://gtatown.com/locations/americas-next-top-hooker-card-beverly-card-americas-next-top-hooker-020)
 - [GTA Town video index](https://gtatown.com/collectibles/knife-flights)
 - [GTA Town](https://gtatown.com/garage/vehicles/brets-rebel)
 - [Interdimensional Youga](https://gtatown.com/garage/vehicles/interdimensional-youga)
@@ -730,11 +886,10 @@ Additional third-party guides, maps and walkthroughs referenced by the app. Thes
 - [EverGet 50-flamingo route](https://everget.net/en/posts/gta-6-flamingo-locations-a-mapped-route-to-the-first-50/)
 - [November 26 PowerPyx pet roster](https://www.powerpyx.com/gta-6-all-cats-dogs/)
 
-## Project and community
+## Supplemental references
 
 - [vehicle checklist](https://game-checklists.com/gta6/standout-vehicles-checklist/)
 
-## Project and community
 
 - [Named Kitty Litter map](https://gta-6-map.com/place/north-crosstown-condo-lab)
 - [20-site lab walkthrough](https://gta-6-map.org/kitty-litter/)
@@ -743,7 +898,6 @@ Additional third-party guides, maps and walkthroughs referenced by the app. Thes
 - [Alien Frenchie encounter](https://culturedvultures.com/gta-6-where-to-find-the-alien-frenchie/)
 - [cheat input conflicts](https://gtaaddict.com/gta-6/cheats/)
 
-## Project and community
 
 - [GTA Town standout menu ratings](https://gtatown.com/garage/best-cars/standout-car)
 - [GTA Town off-road standout ratings](https://gtatown.com/garage/best-off-road-standout-vehicles)
@@ -753,12 +907,10 @@ Additional third-party guides, maps and walkthroughs referenced by the app. Thes
 - [GTADB contributors](https://map.gtadb.org)
 - [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-## Project and community
 
 - [Games.gg — Jason’s house revisit](https://games.gg/grand-theft-auto-vi/guides/what-happens-when-you-return-to-jason-house-in-gta-6/)
 - [Games.gg — magazine unlocks](https://games.gg/grand-theft-auto-vi/guides/styling-magazines-grand-theft-auto-6-location-unlocks/)
 
-## Project and community
 
 - [Freddie reward choices](https://www.videogameschronicle.com/guide/gta-6-find-break-in-freddie-doomsday-compound-grand-theft-auto/)
 - [Auntie’s Place and Del Rio ownership](https://www.videogameschronicle.com/guide/gta-6-aunties-place-location-laperle/)
@@ -1098,3 +1250,373 @@ Additional third-party guides, maps and walkthroughs referenced by the app. Thes
 - https://gta6.house/library/items/crowex-submerge-watch
 - https://gta6tldr.com/video/95J9lMObago/gta-6-domestobot-location-secret-watch-easter-egg
 - https://gta6zero.com/pt/guias/relogios-de-luxo-no-gta-6-onde-achar-os-34-e-o-que-eles-dao
+
+## Wildlife map references
+- https://gtamap.io/gta-6-animals/
+- https://gta6zero.com/en/map/animal-lendario-karkinos-wetman-bay
+- https://gta6gps.com/map/regions/key-lento
+- https://gta6gps.com/map/regions/port-gellhorn
+- https://gta6gps.com/map/regions/watson-bay
+- https://gta6gps.com/map/regions/capri
+- https://gta6gps.com/map/regions/hamlet
+- https://gta6gps.com/map/regions/buckskin
+
+## Wildlife encounter references
+- [GTA Town — cats and dogs](https://gtatown.com/wildlife/dogs-and-cats)
+- [Game Checklists — animal search areas and special encounters](https://game-checklists.com/gta6/animals-checklist/)
+- [GTA6GPS — Onyx Salon](https://gta6gps.com/map/places/onyx-salon)
+- [GTA6GPS — current fishing list](https://gta6gps.com/map/game/fishing)
+- [Wildlife spawn guide](https://battleroyalefanatics.com/all-gta-6-animals-and-wildlife-spawn-locations/)
+
+## Wildlife search routes and alternate maps
+- [GTA6 Compass — cat locations](https://gta6compass.wiki/community/gta-6-cat-locations/)
+- [GTA6 Guides — aquatic study routes](https://gta6guides.cc/guides/gta-6-aquatic-animals/)
+- [GTABase — fishing hotspots](https://www.gtabase.com/gta-6/map/?feature=fishing)
+- [GTABase — random events](https://www.gtabase.com/gta-6/map/?feature=random-event)
+- [GTA Boss — fishing guide](https://www.gtaboss.gg/gta-6/guides/gta-6-fishing)
+- [GTABase — Baby Bonnet Cat](https://www.gtabase.com/gta-6/animals/baby-bonnet-cat)
+- [GTABase — Police Poodle](https://www.gtabase.com/gta-6/animals/police-poodle)
+- [GTA6GPS — Lummox County](https://gta6gps.com/map/regions/lummox-county)
+
+## Additional species search maps
+- [GTA Map Explorer — Capri Cat House](https://gtamap.gg/easter-eggs/cat-house/)
+- [GTABase — Easter egg locations](https://www.gtabase.com/gta-6/map/?feature=easter-eggs)
+- [Leonida Tracks — cat search routes](https://leonidatracks.com/animal/cat)
+- [Community — variable cat sightings](https://www.reddit.com/r/grandtheftauto/comments/1y7zcx0/question_about_cat_locations/)
+- [GTABase — Pretty Pig player report](https://www.gtabase.com/gta-6/animals/pretty-pig)
+- [GTABase — Bob-cut Maltese](https://www.gtabase.com/gta-6/animals/bob-cut-maltese)
+- [GTABase — Star-Spangled Raccoon](https://www.gtabase.com/gta-6/animals/star-spangled-raccoon)
+- [GameMapa — wildlife heatmaps](https://gamemapa.com/en/gta-6/tools/animals/)
+
+## Individual fishing hotspots and pet encounters
+- [Leonida Map — fishing hotspots](https://visitaleonida.com/en/gta-6/map/fishing-hotspots/)
+- [Channel Catfish hotspot](https://visitaleonida.com/en/gta-6/map/?l=w1218)
+- [Great Barracuda hotspot](https://visitaleonida.com/en/gta-6/map/?l=w1183)
+- [GameMapa — Channel Catfish](https://gamemapa.com/en/gta-6/tools/animals/channel-catfish/)
+- [GameMapa — Great Barracuda](https://gamemapa.com/en/gta-6/tools/animals/great-barracuda/)
+- [GTABase — American Shorthair heatmap](https://www.gtabase.com/animals/gta-6/cat)
+- [GTA6GPS — alternate Black Drum hotspot](https://gta6gps.com/?p=fishing-2)
+- [GTA6GPS — alternate Greater Amberjack hotspot](https://gta6gps.com/?p=fishing-5)
+- [PowerPyx — Cats & Dogs progress order](https://www.powerpyx.com/gta-6-all-cats-dogs/)
+
+
+## Wildlife species heatmaps and encounter reconciliation
+- [GameMapa species directory and heatmap methodology](https://gamemapa.com/en/gta-6/tools/animals/)
+- [Vice Atlas wildlife guide](https://www.vice-atlas.com/wildlife/)
+- [GTA6 Compass cat locations](https://gta6compass.wiki/community/gta-6-cat-locations/)
+- [Syndicated GameSpot wildlife locations](https://www.techspertnews.com/all-gta-6-animals-and-wildlife-spawn-locations/)
+- [Albino Spectacled Caiman heatmap](https://gamemapa.com/en/gta-6/tools/animals/albino-spectacled-caiman/)
+- [American Alligator heatmap](https://gamemapa.com/en/gta-6/tools/animals/alligator/)
+- [American Crocodile heatmap](https://gamemapa.com/en/gta-6/tools/animals/american-crocodile/)
+- [Box Turtle heatmap](https://gamemapa.com/en/gta-6/tools/animals/box-turtle/)
+- [Corn Snake heatmap](https://gamemapa.com/en/gta-6/tools/animals/corn-snake/)
+- [Eastern Coral Snake heatmap](https://gamemapa.com/en/gta-6/tools/animals/eastern-coral-snake/)
+- [Eastern Diamondback Rattlesnake heatmap](https://gamemapa.com/en/gta-6/tools/animals/eastern-diamondback-rattlesnake/)
+- [Green Iguana heatmap](https://gamemapa.com/en/gta-6/tools/animals/iguana/)
+- [Green Sea Turtle heatmap](https://gamemapa.com/en/gta-6/tools/animals/sea-turtle/)
+- [Gulf Coast Box Turtle heatmap](https://gamemapa.com/en/gta-6/tools/animals/gulf-coast-box-turtle/)
+- [Leonida Kingsnake heatmap](https://gamemapa.com/en/gta-6/tools/animals/leonida-kingsnake/)
+- [Nile Monitor heatmap](https://gamemapa.com/en/gta-6/tools/animals/nile-monitor/)
+- [Snapping Turtle heatmap](https://gamemapa.com/en/gta-6/tools/animals/snapping-turtle/)
+- [Softshell Turtle heatmap](https://gamemapa.com/en/gta-6/tools/animals/softshell-turtle/)
+- [Spectacled Caiman heatmap](https://gamemapa.com/en/gta-6/tools/animals/spectacled-caiman/)
+- [Blue Land Crab heatmap](https://gamemapa.com/en/gta-6/tools/animals/blue-land-crab/)
+- [Leonida Stone Crab heatmap](https://gamemapa.com/en/gta-6/tools/animals/leonida-stone-crab/)
+- [Alpine Goat heatmap](https://gamemapa.com/en/gta-6/tools/animals/alpine-goat/)
+- [American Quarter Horse heatmap](https://gamemapa.com/en/gta-6/tools/animals/american-quarter-horse/)
+- [American Yorkshire Pig heatmap](https://gamemapa.com/en/gta-6/tools/animals/american-yorkshire-pig/)
+- [Bengal Tiger heatmap](https://gamemapa.com/en/gta-6/tools/animals/bengal-tiger/)
+- [Unique Black Bear heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-black-bear/)
+- [Unique Buck heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-buck/)
+- [Unique Coyote heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-coyote/)
+- [Unique Panther heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-panther/)
+- [Unique White Fox heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-white-fox/)
+- [Unique Wild Boar heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-wild-boar/)
+- [Unique Crocodile heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-crocodile/)
+- [Unique Swamp Alligator heatmap](https://gamemapa.com/en/gta-6/tools/animals/unique-swamp-alligator/)
+- [Green Tree Frog heatmap](https://gamemapa.com/en/gta-6/tools/animals/green-tree-frog/)
+- [Southern Leopard Frog heatmap](https://gamemapa.com/en/gta-6/tools/animals/southern-leopard-frog/)
+- [Southern Toad heatmap](https://gamemapa.com/en/gta-6/tools/animals/southern-toad/)
+- [Whitetail Deer heatmap](https://gamemapa.com/en/gta-6/tools/animals/deer/)
+- [White-Headed Capuchin heatmap](https://gamemapa.com/en/gta-6/tools/animals/white-headed-capuchin/)
+- [White River Otter heatmap](https://gamemapa.com/en/gta-6/tools/animals/white-river-otter/)
+- [Burmese Python heatmap](https://gamemapa.com/en/gta-6/tools/animals/burmese-python/)
+
+## Additional wildlife sightings
+- [Map Craves — Ragdoll sighting](https://maps.gamecraves.com/gta-6/map/?marker=cats-dogs-4)
+- [Map Craves — tiger transport event](https://maps.gamecraves.com/gta-6/mammals/mammals-2/)
+- [Map Craves — Balinese sighting](https://maps.gamecraves.com/gta-6/cats-dogs/cats-dogs-5/)
+- [Map Craves — Rottweiler sighting](https://maps.gamecraves.com/gta-6/cats-dogs/cats-dogs-1/)
+- [Map Craves — Labrador Retriever sighting](https://maps.gamecraves.com/gta-6/cats-dogs/cats-dogs-2/)
+- [Map Craves — Gloriana Dog sighting](https://maps.gamecraves.com/gta-6/cats-dogs/cats-dogs-6/)
+- [PowerPyx — cats and dogs](https://www.powerpyx.com/gta-6-all-cats-dogs/)
+- [Bullworth Longhair player report](https://www.reddit.com/r/grandtheftauto/comments/1y7zcx0/question_about_cat_locations/)
+
+
+## Exploits, hidden locations and acquisition routes
+- https://www.keengamer.com/articles/guides/gta-6-all-garage-locations-and-prices/
+- https://www.keengamer.com/articles/guides/gta-vi-where-to-find-the-self-aware-npc-and-his-simulation-conspiracy-board/
+- https://gta6.house/library/locations/frampton-island-bunker
+- https://everyeasteregg.com/egg/secret-black-hole-in-planet-room
+- https://gtascoop.com/guides/gta-6-secret-radio-stations/
+- https://www.gta6walk.com/news/gta-6-first-person-glitch/
+- https://askpal.ca/guides/glitches-and-bugs/
+- https://www.reddit.com/r/GTA6unmoderated/comments/1yaasxf/stash_bag_multiplier_glitch_videotext_tutorial/
+- https://mobalytics.gg/gamebase/guides/gta-6-bowling-alley-heist
+- https://mobalytics.gg/gamebase/guides/gta-6-la-cascara-motel-robbery
+- https://www.pushsquare.com/guides/gta-6-los-santos-panic-card-locations
+- https://www.pushsquare.com/guides/gta-6-kitty-litter-lab-locations
+
+## Additional collectible and vehicle maps
+- [Complete 125-location flamingo walkthrough](https://www.powerpyx.com/gta-6-all-cocaine-flamingo-locations/)
+- [Complete flamingo route map](https://gta6direct.com/shared/collectibles/cocaine-flamingos)
+- [GTA6GPS flamingo directory](https://gta6gps.com/map/game/flamingos)
+- [No Flusher map](https://gta6gps.com/map/game/no-flusher-tags)
+- [Weapon variants map](https://gta6gps.com/map/game/weapon-variants)
+- [Randy’s Wish List screenshots and locations](https://gta6gps.com/map/game/randys-wish-list)
+- [Kolt Stash House loot guide](https://mobalytics.gg/gamebase/guides/grand-theft-auto-6-kolt-stash-house-robbery)
+- [Casa Guardia loot guide](https://mobalytics.gg/gamebase/guides/grand-theft-auto-6-casa-guardia-robbery)
+
+## Additional collectible maps
+- [GTA Boss — all 15 No Flusher tags with individual maps](https://www.gtaboss.gg/gta-6/collectibles/waink-no-flusher-tags)
+- [Hold To Reset — tag landmarks and quest route](https://holdtoreset.com/gta-6-no-flusher-tags-all-15-locations/)
+- [GTABase — 17 listed utility markings](https://www.gtabase.com/gta-6/map/?feature=waink-noflusher)
+
+### Card sets and flamingo route
+- https://www.powerpyx.com/gta-6-backyard-wrestling-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-americas-next-top-hooker-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-delights-dancers-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-los-santos-corkers-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-los-santos-panic-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-los-santos-pounders-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-ed-comics-universe-collectible-card-set-locations/
+- https://gtaplaybook.com/gta6/answers/cocaine-flamingos/
+
+### Card progress and meteorite locations
+- https://www.powerpyx.com/gta-6-vice-city-flamingos-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-vice-city-club-de-futbol-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-nine1nine-dancers-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-the-legends-of-ratface-collectible-card-set-locations/
+- https://www.powerpyx.com/gta-6-right-wing-americas-hero-collectible-card-set-locations/
+
+
+### Liberty City cards and location reconciliation
+- https://www.gtabase.com/gta-6/map/?feature=card-liberty-city-swingers
+- https://www.gtabase.com/gta-6/map/?feature=card-liberty-city-penetrators
+- https://www.gtabase.com/gta-6/map/?feature=card-liberty-city-wrath
+- https://gta6briefing.com/collectibles/liberty-city-swingers-cards
+- https://cardhuntgta.com/cards/liberty-city-wrath/christian-yee-silver
+- https://cardhuntgta.com/cards/americas-next-top-hooker/kalisha-gold
+- https://cardhuntgta.com/cards/vice-city-manatees/maleek-rivers-bronze
+- https://cardhuntgta.com/cards/ed-comics-universe/general-surgeon-light-blue
+- https://cardhuntgta.com/cards/ed-comics-universe/fornicator-pink
+- https://cardhuntgta.com/cards/right-wing-americas-hero/great-uncle-sam-white
+- https://cardhuntgta.com/cards/right-wing-americas-hero/president-blunt-white
+- https://cardhuntgta.com/cards/los-santos-corkers/miguel-ayala
+
+## Weapon acquisition and Millport containers
+- https://gta6-japan.com/en/discoveries/brians-1922-pistol-postgame-location/
+- https://gta6-japan.com/en/guides/millport-scoop-containers-copperheads-w-14-watch/
+- https://gta6gps.com/guides/weapons
+- https://gtaafterdark.com/?spot=guide-dwnply-s-k17
+- https://gtaafterdark.com/?spot=guide-midlife-crisis-vf5
+- https://intoindiegames.com/walkthroughs/tips-tricks/grand-theft-auto-6-gta6-secret-dumpster-lawyer-locations-k17-mcd-pistol/
+- https://libertycity.net/map/gta6/4946-copperheads-w-14.html
+- https://vicelegend.com/en/entry/midlife-crisis-vf5
+- https://www.gtabase.com/gta-6/weapons/copperheads-w-14
+- https://www.gtabase.com/gta-6/weapons/dwnplys-k17
+- https://www.gtabase.com/gta-6/weapons/ejs-k17
+- https://www.gtabase.com/gta-6/weapons/montys-1992
+
+- https://gta6help.com/map/garages/
+- https://gta-walkthrough.com/gta-6-garage-locations-and-prices/
+- https://www.powerpyx.com/gta-6-all-garage-locations/
+- https://www.gtabase.com/es/gta-6/mapa/?feature=garages
+- https://leonidacomplete.com/gta-6-cocaine-flamingos-locations
+- https://www.reddit.com/r/GTA6unmoderated/comments/1y9u0yg/ahol_street_art/
+
+## Collection map references
+- [Underwater discoveries](https://gta6gps.com/map/game/underwater-discoveries)
+- [No Flusher tags](https://gta6gps.com/map/game/no-flusher-tags)
+- [Style unlocks](https://gta6gps.com/map/game/style-unlocks)
+- [Collectible cards](https://gta6gps.com/map/game/collectible-cards)
+- [Cocaine flamingos](https://gta6gps.com/map/game/flamingos)
+- [Complete flamingo route](https://vifieldguide.com/collectibles/cocaine-flamingos/)
+
+## Artwork, card and fishing references
+- [WAiNK map images](https://gta6map.io/location/waink)
+- [Collectible card map directory](https://gta6map.io/location/collectible-card)
+- [Numbered AHOL map directory](https://www.gtabase.com/gta-6/map/?feature=ahol-street-art)
+- [Fishing locations and lures](https://gta6pocket.com/en/fishing-hunting/)
+
+## Wildlife and Random Loot
+
+- https://www.gta6missions.org/compendium/animals/
+- https://paamu.com/en/games/grand-theft-auto-vi/guides/animal-locations/
+
+## Kitty Litter lab entrances
+- [Kitty Litter lab locations and finale threshold](https://www.vice.com/en/article/gta-6-kitty-litter-lab-locations/)
+- [Kitty Litter lab markers](https://www.gtabase.com/gta-6/map/?feature=kitty-litter-lab)
+- [Kitty Litter condo access](https://www.gamesradar.com/games/grand-theft-auto/gta-6-kitty-litter-labs/)
+
+## Stunt challenges
+- https://mobalytics.gg/gamebase/guides/grand-theft-auto-6-stunt-jumps-map
+- https://warppipes.com/en/gta-6/stunt-jumps/sj-vcia-gator-parking
+- https://www.powerpyx.com/gta-6-all-base-jump-locations/
+
+## Challenges, activities and classic cars
+- https://gtacommunity.net/post/76-gta-6-cheats-all-61-cheat-codes-for-ps5-and-xbox-how-to-unlo
+- https://vifieldguide.com/guides/races-and-ranges/
+- https://gta.guide/gta-6/guides/challenges
+- https://www.pushsquare.com/guides/gta-6-wymans-classic-car-locations
+- https://askpal.ca/guides/races-ranges-drones/
+
+## Safe clues, cheat unlocks, hunting and restoration
+- https://www.pcgamer.com/games/grand-theft-auto/gta-6-bowling-alley-safe-code-location/
+- https://alcasthq.com/gta-6-gutterball-moreland-850/
+- https://allthings.how/gta-6-guardia-brothers-safe-codes/
+- https://gta6.house/guides/gta-6-saber-shipping-robberies-safe-codes
+- https://leonidadaily.com/walkthroughs/saber-shipping-robberies/
+- https://www.keengamer.com/articles/guides/gta-6-all-safe-codes-and-locations/
+- https://www.vice.com/en/article/gta-6-robbery-opportunity-safe-codes/
+- https://www.gta6walk.com/animals/unique-white-fox/
+- https://leonidatake.com/guides/gta-6-white-fox-legendary-animal-location/
+- https://gta6playertools.com/locations/legendary-animals
+- https://gta6walk.com/animals/unique-animal-locations/
+- https://www.powerpyx.com/gta-6-find-cars-for-wyman-walkthrough-all-wyman-car-locations/
+- https://www.gtabase.com/gta-6/strangers/wymans-classic-car-collection
+- https://endgametools.com/en/gta-6/news/gta-6-wyman-cars
+- https://gta6.house/library/activities/classic-car-collection
+
+## Collection and vehicle location references
+
+- [Permit Keys party-site pickup](https://thestashdaily.com/g/cocaine-flamingo-permit-keys-beach-party)
+- [Permit Keys locations](https://thegameswiki.com/gta6/wiki/permit-keys)
+- [Standout Vehicle locations by set](https://openleonida.com/guides/gta-vi-standout-vehicles/)
+- [Gold Rush Tempesta pickup locations](https://leonidamotorclub.com/gta-6/cars/gold-rush-tempesta/)
+- [Gold Rush Tempesta location guide](https://gta6briefing.com/vehicles/pegassi-gold-rush-tempesta)
+- [Deadringer 1922](https://gtaplaza.com/weapons/deadringer-1922/)
+- [Money Bag 1922](https://gtaplaza.com/weapons/money-bag-1922/)
+- [Mount Kalaga red-chair meteorite](https://gtaafterdark.com/guides/meteorite-018/)
+- [Meteorite pickup routes](https://gta-walkthrough.com/gta-6-meteorite-locations/)
+- [St. Lucia Lighthouse](https://gtatown.com/locations/st-lucia-lighthouse)
+- [DriveShaft Journey vehicle details](https://www.gtabase.com/gta-6/vehicles/driveshaft-journey)
+- [DriveShaft Journey location](https://thegameswiki.com/gta6/wiki/driveshaft-journey)
+- [Meteorite fragment search areas](https://link-guide.app/en/gta/vi/meteorites/)
+
+## Fishing, card and safe references
+- <https://gta.guide/gta-6/guides/gta-6-fish>
+- <https://gta6briefing.com/collectibles/vice-city-flamingos-cards>
+- <https://gta6briefing.com/collectibles/vice-city-manatees-cards>
+- <https://gta6safehouse.com/e/item--style-mutton-chops>
+- <https://gtaafterdark.com/guides/safe-055/>
+- <https://gtamaster.com/gta-6/100-percent-walkthrough/collectible-cards/>
+- <https://gtaplaybook.com/gta6/answers/standout-vehicles/>
+- <https://gtaside.com/tips/gta6/collectible-cards/>
+- <https://gtatown.com/challenges/catch-of-the-day>
+- <https://leonidapro.com/guides/gta-6-fishing>
+- <https://leonidapro.com/tools/fishing-tracker>
+- <https://leonidatake.com/lock-codes/royal-bay-marina-safe-code-leroy-rook-card/>
+- <https://leonidatoolkit.com/guides/fishing/>
+- <https://mygta.gg/collectibles/b-and-g-ark-royal-ashore/>
+- <https://retrobroker.com/en-GB/ie/blog/vice-city-flamingos-collectible-card-locations-gta-6>
+- <https://thedailycheckpoint.com/gta-6-collectible-card-locations/>
+- <https://thegameswiki.com/gta6/wiki/junior-taufua-silver-card>
+- <https://visitaleonida.com/en/gta-6/guide/luxury-watches/>
+- <https://www.gtabase.com/gta-6/strangers/retest-freddies-defenses>
+
+## Flamingo routes, safe clues and weapon references
+
+- https://gta6safecode.codes/safes/palmer-fishing-warehouse
+- https://map.informant.gg/places/safe-palmer-fishing-warehouse
+- https://gta6gps.com/map/places/white-sands-jewelry-pawn
+- https://leonidahub.org/en/guides/heists/list/pawn-shop-white-sands-jewelry-pawn
+- https://thegameswiki.com/gta6/wiki/russos-1922
+- https://gtadb.io/gta-6/weapons/russos-1922
+
+## Named maps, mission rewards and wildlife habitats
+
+- <https://mappulse.gg/gta-6/unique-weapons>
+- <https://mappulse.gg/gta-6/standout-vehicles>
+- <https://mappulse.gg/gta-6/luxury-watches>
+- <https://gtaafterdark.com/guides/vehicle-guide-bravado-bullion-gauntlet/>
+- <https://gtaculture.com/map?p=standout-vehicles-progen-black-widow-emerus>
+- <https://gtaafterdark.com/wildlife/monkey_capuchin/>
+- <https://gta6-japan.com/en/tips/stash-bag-hand-over-cover-money-glitch/>
+- <https://www.vicevaulted.com/d/gta6-scooter-bros-car-duplication-glitch>
+
+## Vehicle access and unique hunts
+
+- <https://gta6-life.com/en/guides/gta-6-mudder-vehicles/>
+- <https://gtaculture.com/map?p=standout-vehicles-airgator-big-game-airboat>
+- <https://gtaculture.com/map?p=standout-vehicles-airgator-dr-sheehan-s-airboat>
+- <https://gtaculture.com/map?p=standout-vehicles-airgator-kowaachobee-airboat>
+- <https://gtaculture.com/map?p=standout-vehicles-airgator-naughty-boy-airboat>
+- <https://gtaculture.com/map?p=standout-vehicles-airgator-will-o-the-wisp-airboat>
+- <https://gtaculture.com/map?p=standout-vehicles-bf-sludge-wraith-injection>
+- <https://gtaculture.com/map?p=standout-vehicles-declasse-mountain-yosemite>
+- <https://www.powerpyx.com/gta-6-girlypop-standout-vehicle-locations/>
+- <https://www.powerpyx.com/gta-6-lowriders-standout-vehicle-locations/>
+- <https://www.powerpyx.com/gta-6-ripped-shredded-standout-vehicle-locations/>
+
+## Meteorite search routes
+
+- <https://game-checklists.com/gta6/meteorites-checklist/>
+- <https://www.wikigtavi.com/map/meteorites>
+- <https://gta6gps.com/?p=pin-990072>
+- <https://gta6gps.com/map/game/meteorites>
+- <https://gtaculture.com/map/cocaine-flamingos>
+
+## Collection location maps
+
+- <https://gtaculture.com/map/cocaine-flamingos>
+- <https://gta-help.com/en/gta-6-interactive-map/meteorites/>
+- <https://ggyap.com/gta-6/map/meteorites/meteorite-shard-belpoint-pier/>
+- <https://gtatown.com/locations/meteorite-dudz-island>
+- <https://gtaresolvi.com/map/?v=seashark-sedna-graffiti>
+- <https://paradrew.com/en/gta-6/walkthrough/trial-by-tire/>
+
+- [Meteorite location route](https://paradrew.com/en/gta-6/map/meteorites/) (December 12): cave route count differs from the older Selkie Hole sequence; individual pickup identities remain distinct where established.
+
+- [Underwater discovery maps](https://vice-city.app/collectibles/underwater-discoveries) — individual community-map links for 33 discoveries (December 7, 2026).
+- [Underwater discovery routes and landmarks](https://leonidaarchive.com/en/articles/gta-6-underwater-discoveries-map/) — alternate approach landmarks and fragment searches (December 7, 2026).
+
+## Flamingo, basketball and WAiNK location references
+
+- https://gtaplaybook.com/gta6/answers/cocaine-flamingos/
+- https://gta6sec.com/side-missions/basketball-hoops.html
+- https://gtaculture.com/map/waink-locations
+- https://vice-city.app/collectibles/waink-scans
+
+### Flamingo routes and meteorite search maps
+- https://openleonida.com/guides/gta-vi-cocaine-flamingos-locations/ — numbered route landmarks and paired pickups.
+- https://gtaplaybook.com/gta6/answers/cocaine-flamingos/ — numbered route comparison.
+- https://gtaculture.com/map/cocaine-flamingos — individual and shared-site maps.
+- https://gtatown.com/collectibles/meteorites — community marker locations and coordinates (Open GTA 6 Map data, CC BY 4.0, where attributed).
+
+### Additional offshore and flamingo references
+
+- [Meteorite location directory](https://gtatown.com/map/meteorites) — coordinate and depth comparisons; underlying Open GTA 6 Map (fbritoferreira), CC BY 4.0.
+- [Meteorite location directory](https://jeffed.studio/guides/gta-6/meteorite/) — shared Open GTA 6 Map marker identifiers and alternate district labels.
+- [Numbered flamingo route](https://gtaplaybook.com/gta6/answers/cocaine-flamingos/) — county totals and route landmarks.
+- [Grouped flamingo map](https://gtaculture.com/map/cocaine-flamingos) — multiple figures can share one location marker.
+
+### Northern terrain and Zephyr map references
+
+- [Meteorite directory](https://gtatown.com/map/meteorites) — individual map coordinates, district labels and terrain clues. Open GTA 6 Map (fbritoferreira), CC BY 4.0, where attributed. Map comparisons do not establish independent pickup identities.
+
+### Saint Attaway and rare wildlife references
+
+- https://gtatown.com/map/meteorites (individual coordinates; Open GTA 6 Map, fbritoferreira, CC BY 4.0).
+- https://vimapper.com/map/other-animals (mapped search areas and mission stages, not guaranteed spawns).
+- https://paradrew.com/en/gta-6/animals/dodo/ (mission Study comparison); https://www.powerpyx.com/gta-6-all-other-animals/ (slot 7 remains unidentified).
+
+### Eastern Leonida and animal-log comparisons
+
+- [Meteorite coordinate index](https://gta6.dexo.gg/collectibles/meteorite) (December 14; 314 indexed positions, 300 visible in the table). Map tiles and base landmarks: GTADB contributors, CC BY 4.0; additional overlays used with permission by the directory. Coordinates identify search areas, not verified unique pickups.
+- [Animal-log guide](https://vifieldguide.com/guides/animal-log/) (December 14): Other Animals order and encounter areas.
+- [Five-pickup Selkie Hole route](https://heistnotes.net/locations/meteorites-selkie-hole/) (checked December 13); compare the six-pickup rope survey.
+
+- [Coastal and Belpoint coordinate directory](https://gta6.dexo.gg/collectibles/meteorite) — grouped search positions, not independently verified pickups.
+- [Complete animal-log player account](https://www.reddit.com/r/Trophies/comments/1ydrakj/gta_vi_255255_animals/) — possible Orca access cutoff and Cartoon Labrador mailbox world-state clue; later availability uncertain.
+- [Sisters of the Sea walkthrough](https://gtaplaza.com/missions/sisters-of-the-sea/) — the Oceanarium release sequence.

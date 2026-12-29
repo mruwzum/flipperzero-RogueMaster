@@ -1170,15 +1170,15 @@ The following previous README material is retained for catalog maintenance and h
 
 ### Memory usage and installation
 
-Quick Guide topics are loaded from `assets/catalogs/guide_sections.tsv` (title, mode, body, zero-based first wildlife row, count). Glitches are loaded from `guide_glitches.tsv` using the same five-field structure; `money_map` mode uses field four for the NFC map label and field five is reserved (0). The selected row index is passed to the specialized money guide renderer, which reads the body from the same catalog. Randomized safe-code tips are a standard `text` topic in `guide_sections.tsv`. The legacy `wildlife.tsv` asset (page title, animal name, encounter/equipment/identification notes) is retained for the optional wildlife mode, but no current Quick Guide row uses that mode. The current 18-topic Quick Guide and 15-entry Glitches menu read titles from storage, load only the selected topic (and at most 16 wildlife rows when applicable), and release temporary records/indexes. The collection progress page calculates live saved progress from `progress_ranges.tsv` (inclusive sorted first/last ID ranges, regenerate when catalog IDs change); the money guide uses the existing warehouse URL in `links_00.tsv`. Escapes `\\`, `\n`, `\t` and `\r` are decoded by the shared TSV loader. Collection and vehicle detail rows use the same escape decoding; escaped paragraph breaks display as actual line breaks. Preserve row order or update guide ranges when adding/reordering wildlife entries. Secret mission navigation links are in `secret_map_targets.tsv` (secret ID, collection asset, collection ID). The optional eighth field in `cheats.tsv` holds single-source inputs such as Pinhole separately from platform input fields. Menu routing, controller behavior, save layout, collection group synchronization and structural catalog descriptors remain code. Missing or malformed guide assets report unavailable rather than requiring a compiled-in copy.
+Quick Guide topics are loaded from `assets/catalogs/guide_sections.tsv` (title, mode, body, two auxiliary fields). Glitches are loaded from `guide_glitches.tsv` using the same five-field structure; `money_map` mode uses field four for the NFC map label and field five is reserved (0). The selected row index is passed to the specialized money guide renderer, which reads the body from the same catalog. Randomized safe-code tips are a standard `text` topic in `guide_sections.tsv`. Wildlife uses nine standard four-field collection TSVs in `assets/collections/`, with stable progress IDs and the normal `links_XX.tsv` and `links_extra_XX.tsv` records. The Quick Guide and Glitches menu read titles from storage, load only the selected topic, and release temporary records/indexes. The collection progress page calculates live saved progress from `progress_ranges.tsv` (inclusive sorted first/last ID ranges, regenerate when catalog IDs change); the money guide uses the existing warehouse URL for ID 222 in the NFC link catalogs. Escapes `\\`, `\n`, `\t` and `\r` are decoded by the shared TSV loader. Collection and vehicle detail rows use the same escape decoding; escaped paragraph breaks display as actual line breaks. Preserve existing wildlife IDs when adding or reordering entries. Secret mission navigation links are in `secret_map_targets.tsv` (secret ID, collection asset, collection ID). The optional eighth field in `cheats.tsv` holds single-source inputs such as Pinhole separately from platform input fields. Menu routing, controller behavior, save layout, collection group synchronization and structural catalog descriptors remain code. Missing or malformed guide assets report unavailable rather than requiring a compiled-in copy.
 
 ### Memory usage and installation
 
-Catalogs use UTF-8 TSV files without headers or a byte-order mark. Preserve progress IDs and unique keys in the NFC link catalogs. Item links are partitioned into `assets/catalogs/links_NN.tsv`, where `NN` is the zero-padded decimal result of dividing the item ID by 256 (integer division). Only nonempty partitions need to exist. Each lookup scans the item’s partition; category fallback remains in `link_categories.tsv`. Optional `links_extra_NN.tsv` partitions add up to eight labeled URLs per item without changing the six-column legacy format. Each extra row contains nine tab-separated fields: `id`, then four `label` / `url` pairs. Pad unused pairs with empty fields. If the first row contains four URLs, a second row keyed `id:2` may supply four more. Labels describe the location or purpose; the app adds the provider name. Exact duplicate URLs are merged, retaining a supplied location label. A shared GTA6GPS category map is offered first when no item-specific GTA6GPS reference exists. Remove the obsolete monolithic `assets/catalogs/links.tsv` when upgrading the source tree. Enable `GTA_RAM_DIAGNOSTICS` to log free heap, minimum free heap, the largest free heap block, and the app task's unused stack watermark.
+Catalogs use UTF-8 TSV files without headers or a byte-order mark. Preserve progress IDs and unique keys in the NFC link catalogs. Item links are partitioned into `assets/catalogs/links_NN.tsv`, where `NN` is the zero-padded decimal result of dividing the item ID by 256 (integer division). Only nonempty partitions need to exist. Each lookup scans the item’s partition; category fallback remains in `link_categories.tsv`. Optional `links_extra_NN.tsv` partitions store labeled URLs without changing the six-column legacy format. Each extra row contains nine tab-separated fields: `id`, then four `label` / `url` pairs. Pad unused pairs with empty fields. Store no more than four distinct URLs per item across both partitions; use a single extra row when labels are needed, without repeating URLs in the primary row. Do not add URLs to items already at four. The loader accepts legacy `id:2` rows for backward compatibility but limits the selector to four. Labels describe the location or purpose; the app adds the provider name. Prefer an individual GTA6GPS pin as the main URL, or another existing GTA6GPS reference when an individual pin is unavailable. A shared category map may fill an available slot but never displace an item-specific URL. Remove the obsolete monolithic `assets/catalogs/links.tsv` when upgrading the source tree. Enable `GTA_RAM_DIAGNOSTICS` to log free heap, minimum free heap, the largest free heap block, and the app task's unused stack watermark.
 
 ### Additional location guides
 
-- **Random card pickups:** Open the first Port Gellhorn pickup's alternate NFC links for the [GTABase yellow loot directory](https://www.gtabase.com/gta-6/map/?feature=yellow-loot-box) (362 reported markers), [GTA6Map UK](https://gta6map.uk/markers/yellow-loot-box/) (257 reported markers) and [GTA Town loot boxes](https://gtatown.com/map/loot-boxes). Source counts vary and do not establish unique card pickups. The construction-roof marker in Key Lento matches an existing entry; other comparison pins are explicitly unassigned. The app tracks 52 container locations.
+- **Random card pickups:** Additional reference directories include the [GTABase yellow loot directory](https://www.gtabase.com/gta-6/map/?feature=yellow-loot-box) (362 reported markers), [GTA6Map UK](https://gta6map.uk/markers/yellow-loot-box/) (257 reported markers) and [GTA Town loot boxes](https://gtatown.com/map/loot-boxes). Source counts vary and do not establish unique card pickups. The construction-roof marker in Key Lento matches an existing entry; other comparison pins are explicitly unassigned. The app tracks 52 container locations.
 - **Standout vehicles:** [GTA Town free vehicle directory](https://gtatown.com/garage/free-cars) reports 331 markers, not necessarily distinct Standout identities. Named variant pages supplement existing vehicle references; verify WAiNK identity before marking a vehicle. The Leaf Links Diamond Jubilee is separate from the Capri Randy search. The [GTA Scoop variant table](https://gtascoop.com/wiki/vehicles/standouts/) supplements 236 existing entries with reported surface scores (0–1000), seat capacities and missing speed ratings; surface scores are distinct from 0–10 menu handling and comparative tiers. Conflicting speed and seat reports are retained for in-game verification.
 - **Luxury watches:** [Leonipedia wardrobe guide](https://leonipedia.com/guides/luxury-watches/) reports character-specific finishes, including Jason's silver/black Takio; no separate Takio pickup or collection credit is established here. Watch markers are location reports, not a complete model checklist. Verify the in-game wardrobe counter before counting variants.
 - **Bret:** [CutsceneWire hunting guide](https://cutscenewire.com/games/gta-6/side-content/gta-6-brets-target-decks-hunting-guide/) reports early species; decks 05-15 remain without reliable numbered species lists. All 15 are required for 100%, and the hunting line remains available after the story; see [Vice Keys](https://getvicekeys.com/guides/gta-6-brets-target-decks). Use the six existing regional hunting leads and the active in-game text.
@@ -2307,3 +2307,570 @@ Publisher attribution retained for reconciliation; gameplay catalogs use concise
 - Randy alternate pickups: https://alcasthq.com/gta-6-randys-wish-list/ . Poolside vehicles rotate; no fixed spawn guarantee.
 - Pending map crosswalks: https://leonidaguide.com/guides/gta-6-cocaine-flamingo-locations (125 route stops), https://game-checklists.com/gta6/meteorites-checklist/ (139 entries), https://www.gtabase.com/gta-6/map/?feature=meteorite (144 markers). Counts differ and existing coordinates and paired markers need identity-level reconciliation before new slots can be allocated.
 - BURG meteorites: IDs 5296–5299 correspond to facility 1 exterior and facilities 3, 4 and 5 interiors, respectively. The existing 3643 and 3644 IDs remain the facility 1 safe and facility 2 interior. Facility discovery IDs are separate from pickup IDs. References: https://game-checklists.com/gta6/meteorites-checklist/ and https://leonidaplayers.com/guides/gta-6-underwater-research-facilities-all-5-locations-meteorite-safe-code-80085 . No new slots for unresolved general wrecks or vague map pins.
+
+
+## November 30 title update reconciliation
+
+- Officially fixed: phone first-person and Xbox resume frame-rate. Community reports from December 1 and user confirmation identify the Hamlet teddy-bear van reset as patched; other sites repeat old warehouse claims without a current test. Top wardrobe method reported patched by its discoverer; lower wardrobe method reported working.
+- Insider Gaming independently reproduced stash duplication and Mandy house clipping after the update. Exact two-bag full-copy variant and other location-specific exploits not independently retested. No new progress IDs or map pins allocated. Existing ID 222 also identifies a vehicle; preserved its NFC links.
+- Historical sources and changelog retained; active instructions superseded. No firmware build or console testing performed.
+- December 1 bag-value reset report is not a universal cap; Scooter Bros duplication footage lacks a game build and vehicle-loss reports prevent recommending it as reliable. Both are labeled appropriately.
+
+## Collection reachability and wildlife links (2026-12-01)
+- Compiled the exploration registry with a host C compiler and traversed its menu tree. All 87 collection TSVs have exactly one reachable leaf, with 2,723 checklist rows; the wildlife reference is a separate special leaf. No collection records or progress IDs changed. The 63 catalog TSVs include auxiliary lookup tables that are not standalone checklists.
+- All 255 wildlife records have NFC links: 214 GTA6GPS references (60 species heat maps, 33 fish pins, 10 animal search pins, 87 reported venues or regional/hunting areas, 24 general directories); 41 use alternate wildlife references, including a Karkinos-specific search map. Search areas are not fixed spawns. No new checklist IDs allocated.
+- Wildlife groups index contiguous rows and open individual read-only records on demand. Existing NFC handoff is reused; the temporary wildlife row index is not a saved progress ID. Host menu registry compilation and data checks are not full firmware compilation or device testing.
+
+## Wildlife location reconciliation — December 1, 2026
+- Updated 50 existing records. The actual input ZIP contains 215 GTA6GPS-linked species (the previous technical note said 214); this revision contains 236. Added map references to 21 previously alternate-only records and replaced 24 generic directory links with narrower search regions or landmarks. These links identify search areas or nearby venues, not individual spawn pins.
+- The current GTA6GPS fishing directory lists 38 pins and omits Channel Catfish and Great Barracuda, although older indexed pages mentioned both. Used the current Buckskin and Key Lento regions instead; no retired pin or other species pin presented as an exact match.
+- Pet sightings: GTA Town lists Ocean Beach, Starfish Island, Casanova Island and Waning Sands. Game Checklists reports the Diva Poodle at Onyx Salon, the capuchin at Wildland Zoo, the Oceanarium orca, and the Soot-Spotted Cottontail hunt along Pelican River/Gullet Marsh/Buckskin. Existing M7 Compound pin is a landmark for Patriot Cat only.
+- Sources: https://gtatown.com/wildlife/dogs-and-cats ; https://game-checklists.com/gta6/animals-checklist/ ; https://battleroyalefanatics.com/all-gta-6-animals-and-wildlife-spawn-locations/ ; https://gta6gps.com/map/game/fishing ; https://gta6gps.com/map/regions ; https://gta6gps.com/map/places/onyx-salon .
+- Remaining alternate-only records (19): Bengal, Blotched Tabby, Bullworth Longhair, Chocolate Longhair, Cream Longhair, Mackerel Tabby, Ragdoll, Russian Blue, Atlantic Bluefin Tuna, Atlantic Sailfish, Moon Jellyfish, North Atlantic Swordfish, Portuguese Man O' War, Baby Bonnet Cat, Bob-cut Maltese, Police Poodle, Pretty Pig, Snowbird Raccoon, Star-Spangled Raccoon. No new IDs, code or collection rows.
+
+## Wildlife location reconciliation — December 1, 2026
+- Revised the 19 alternate-only species and two fish records (21 total). 250/255 records now contain a GTA6GPS URL, up from 236/255. This is link coverage, not species-specific spawn coverage. Of the 14 additions, eight cats and five aquatic animals have broad fallback searches (Moon Jellyfish also has a reported Lummox sighting); Snowbird Raccoon has a named GTABase random event in Key Lento with a regional GTA6GPS link.
+- GTABase fishing map lists named Great Barracuda (Hamlet) and Channel Catfish (Ambrosia) hotspots, while GTA Boss reports Key Lento and Buckskin/South Kelly respectively. Retained GTA6GPS regional references; added GTABase fishing map with named entries. No individual GTA6GPS pin was verified for these two species.
+- The eight cats have no breed-specific hotspot in GTA6 Compass or GTA Town. Port Gellhorn is a general cat route, not a verified spawn for each breed. The deep-water route east of Lummox is likewise broad for tuna, sailfish and swordfish. Portuguese Man O' War uses the general coastal map.
+- Remaining alternate-only species: Baby Bonnet Cat, Bob-cut Maltese, Police Poodle, Pretty Pig and Star-Spangled Raccoon. Their encounter sites remain Unconfirmed. No unrelated marker was assigned.
+- All 255 row identities, group ordering, collection files, C sources, progress IDs and NFC implementation retained. Sources listed in more_sources.md.
+
+## Wildlife encounter and map precision — December 1, 2026
+- Updated 18 existing species records and the wildlife study guide. GTA6GPS URL coverage is 251/255; the new Pretty Pig regional link is based on an uncorroborated user comment displayed on GTABase (marked pending moderation). The exact trailer park is unknown. No guaranteed spawn or new progress ID was assigned.
+- GTABase's December 1 Easter Egg directory lists the Cat House in Capri; GTA Map Explorer has a dedicated location guide. Added the guide to eight unresolved cat breeds while preserving their Port Gellhorn regional links. Breed-specific sightings remain unconfirmed. A November 29 Reddit thread reports different cats on repeated visits, including failed attempts to locate Bullworth Longhair.
+- GTA6GPS's currently opened fishing list still omits Channel Catfish and Great Barracuda; indexed gamersky URLs mention the fish but the current live text does not confirm the selected pins. Retained regional GTA6GPS links and added species-specific GameMapa pages instead. The barracuda page includes a heatmap near Key Lento; the catfish page has no heatmap. Five additional aquatic species have individual heatmap references.
+- Remaining alternate-only records: Baby Bonnet Cat, Bob-cut Maltese, Police Poodle, Star-Spangled Raccoon. No dependable new encounter report located for those four.
+
+## Wildlife map and release reconciliation — December 1, 2026
+- Updated 23 existing wildlife records in this revision. The current GTA6GPS directory still omits Channel Catfish and Great Barracuda; indexed older pin pages resolve to the generic map, so those retired links were not assigned. Visitaleonida lists individually linked hotspots at (-2098, 4510) and (-3484, -2895), respectively; retained GTA6GPS regional references. Prior GameMapa species guides remain in the source history.
+- Verified existing GTA6GPS alternate Black Drum and Greater Amberjack pins via the directory; added the GTABase American Shorthair heatmap, and GTA Town reported dog sightings. Four costumed animals and eight breed-specific cat locations remain Unconfirmed. No new progress IDs.
+- Release 2.3 comprises all changes since the supplied Expanded Collections v2.2 archive, including the post-patch exploit revisions. Original v2.2 changelog preserved.
+
+
+## Wildlife heatmap reconciliation — December 1, 2026
+- Added 36 individual GameMapa/GTABase heatmap references and refined 10 existing location descriptions across 37 distinct species. All GTA6GPS links and group ordering retained. Heatmaps are distribution references, not fixed pins.
+- Vice Atlas and GTA6 Compass still lack distinct locations for the four costumed animals and eight cat breeds. No unsupported assignments made.
+- GameMapa heatmaps originate from GTABase and are not independent confirmation. Alternative named areas remain reported leads. GameSpot source was inaccessible directly; additional coastal and reptile leads were checked in its syndicated reproduction.
+- Prior secondary references superseded by individual heatmaps:
+  - American Quarter Horse: https://battleroyalefanatics.com/all-gta-6-animals-and-wildlife-spawn-locations/
+  - White-Headed Capuchin: https://game-checklists.com/gta6/animals-checklist/
+  - White River Otter: https://game-checklists.com/gta6/animals-checklist/
+
+## Wildlife remaining-location reconciliation — December 1, 2026
+- Map Craves lists Ragdoll at cats-dogs-4; it does not establish a repeatable spawn. Added this marker in place of the generic Cat House link for Ragdoll only; regional GTA6GPS reference retained. Seven other cat breeds still lack species-specific mapped sightings. PowerPyx describes domestic cats as random encounters; the Bullworth Longhair player report describes different cats appearing at previously reported sites.
+- Added mapped sightings for Balinese, Gloriana Dog, Labrador Retriever and Rottweiler, five species heatmaps, the mapped tiger van event and a Gopher Tortoise search area. The tiger retains both existing NFC destinations; the event map is in more_sources.md.
+- GameMapa explicitly lacks spawn maps for Baby Bonnet Cat, Bob-cut Maltese, Police Poodle and Star-Spangled Raccoon. Current GTA6GPS fishing list remains at 38 markers without either missing fish. Archived search snippets do not prove active pin identity. No speculative map assignments or new progress IDs.
+
+
+## Wildlife collection normalization — December 1, 2026
+- Replaced the special wildlife guide UI and two obsolete catalog assets with nine standard collection TSVs. All 255 original species descriptions and map links retained; fishing uses Caught, other species Studied. Species tracking is separate from existing contracts/hunts.
+- Verified all 3,077 existing collection/vehicle IDs, the active range manifest, numeric link/index keys and source declarations in the complete supplied v2.3 archive before allocating 5337–5591. No original IDs changed. Progress includes 255 new checkmarks; save format and Dispatch index unchanged.
+- The shared NFC resolver retains both original URLs and labels; species heatmaps are classified as targeted maps. No plugin API changes. The old `assets/catalogs/wildlife.tsv` and `assets/catalogs/guide_wildlife.tsv` are obsolete and should be deleted when applying an overlay.
+- Host registry and data checks only; no full firmware or device testing. Collision verification applies to the complete supplied archive, not unpublished changes in another working tree.
+
+
+## December 3 reconciliation
+- Baseline: supplied normalized v2.3 archive. No live RM working tree available. New IDs 5592–5597 checked against numeric TSV keys and progress ranges; existing IDs retained.
+- Frampton scene counts differ between guides; do not specify a universal count. Black-hole discovery is a Four Horsemen video lead, not proof of a portal or reward; separate from the alien dream globe.
+- Three-bag creator reports retesting PS5 on 01.003.000; Xbox unconfirmed. Save/reload trunk variant is a community report. No direct gameplay tests.
+- Garage guide links are used for three new properties without verified GTA6GPS pins; Southside uses the existing reward pin. Existing card and poster map links retained.
+- No new verified cheat inputs or costumed animal encounters.
+
+## December 3 — Flamingo route and map reconciliation
+- Matched 27 existing flamingo IDs to distinct numbered route stops by location and object clues. Guide numbers are not game IDs. No new progress IDs assigned; uncertain matching of broad leads remains unresolved. The complete guide documents 125 figures, while the archive contains 118 entries including potentially overlapping leads. The GTA6GPS directory lists 70 map entries, not 125 independently matched figures.
+- Guide route crosswalk: 1536 → #28, 1537 → #29, 1538 → #30, 1539 → #34, 1540 → #33, 1541 → #35, 1542 → #15, 1543 → #6, 1544 → #22, 1545 → #24, 1546 → #23, 1548 → #5, 1549 → #68, 1550 → #1, 1563 → #79, 2416 → #88, 3645 → #31, 3648 → #9, 3670 → #102, 3738 → #16, 5161 → #11, 5162 → #97, 5165 → #110, 5166 → #111, 5307 → #64, 5308 → #71, 5310 → #61.
+- Added direct GTA6GPS links where there was no existing individual GPS pin: 1344, 1354, 1358, 3757, 3670, 5165, 5162. Map providers are community sources; individual linked map destinations were obtained from directory entries, but live map rendering and exact browser text anchors have not been device-tested. The remaining twelve No Flusher identities require coordinate or screenshot reconciliation against the street-based records.
+- Raul’s pistol is now documented as post-finale; the exact timing comes from the December 2 weapon directory. Randy screenshots describe one playthrough, not guaranteed spawn positions. No new wildlife location or exploit compatibility claims.
+
+## December 3 — Additional collectible reconciliation
+- Matched all 12 remaining street-named No Flusher tags to individual GTA Boss map pages; retain the three existing GTA6GPS pins and all original references. The 12 alternate maps do not resolve the corresponding GTA6GPS business-name pins. GTABase lists Downtown Pawn and Peewee’s Rockridge bathroom as extra markings; collectible credit Unconfirmed. No new IDs.
+- Flamingo crosswalk: 1555 → #118, 1556 → #119, 5163 → #105, 5164 → #106, 5300 → #48, 5301 → #49. The paired park and Oceanarium entries are assigned distinct walkthrough stops within their shared encounter sites; verify the counter separately. Little Hardin south-end lead compared with #107–108, not assigned a new identity.
+- Added GTA6GPS individual weapon references for EJ, Pete and Kirk. Gun Nut spawn and upstairs location refined. The FIB/FBI SM-69 name mismatch and UFO unlock are Unconfirmed as a match to ID 3709; no new pin assigned.
+- No source changes or new IDs. Archive/data validation only; browser map rendering, firmware compilation and device testing not performed.
+
+### Card and flamingo reconciliation
+
+Card slots refer to the in-game progress menu, not app IDs. Slot matching uses the named card, color and location. Prior flamingo reconciliation notes are retained below; route numbers do not establish new checklist IDs. The two additional possible matches remain unconfirmed.
+
+- ID 793: previous location: Kelly County, Gellhorn. On the fridge in the Starlet Motel kitchen.
+- ID 915: previous location: Leonard County, Belville. In the garage northwest of Xero Food Mart. It can also turn up in a box on the pier south of Lake Leonida.
+- ID 957: previous location: Kelly County. In the men's toilet in the northeast of Manifest Canyon.
+- ID 958: previous location: In a toilet stall southeast of Bunch Farms.
+- ID 959: previous location: Northern Riquezas Keys; small island, search sand beside lone chair (best-supported reported site).
+- ID 960: previous location: Vice-Dale County. In a small garage in the northwest of South Vice-Dale County.
+- ID 961: previous location: The Sandbars. On top of the pier on the largest northern Sandbars island. A meteorite sits under the same pier.
+- Flamingo 1555: Beach beside wreck of Meerwunder on north side of southeast Featherstone island. | One of three nearby flamingos. In-game marker. At Meerwunder, begin beside the low rocks and sweep toward the water past the SCOOP container. The wreck guide identifies a figure in the shallows beside a fallen steel beam and rope coil; compare the three existing beach stops. Alternate wreck markers: Lummox County. Alternate search lead ID 4375 is a likely alias (same GPS steel-bar marker; compare figure at wreck); do not count it twice. At the east side of the wreck, inspect the ground beside the long fallen metal arm. 125-location route: #118.
+- Flamingo 1556: Beach beside wreck of Meerwunder on north side of southeast Featherstone island. | Second of three nearby flamingos. In-game marker. Continue the search past the SCOOP container along the sand beside the hull. A second illustrated target is on the waterside edge of a white container marked BILGECO; compare the existing three beach stops. Alternate wreck markers: Lummox County. Alternate search lead ID 4374 is a likely alias (same GPS container-top marker; compare figure at wreck); do not count it twice. Leonida Guide stop 19: climb from adjacent container onto the BILGECO container holding the figure. Compare existing container-top marker before counting. Climb the adjacent container to reach the top of the BILGECO container. Climb onto the container just west of the fallen-arm pickup. 125-location route: #119.
+- Flamingo 1563: Port Gellhorn / Draper Bay; summit of burning rubbish mound, beneath dark cabinet near three stacked waste blocks; older guide says refrigerator. | Community map pickup. Reported: this roughly 400 m southwest of Container Crane (2). labels the same fridge-and-rubbish-mound location Draper Bay, X -8032, Y 4300. Reported: the rubbish heap on a small island west of Port Gellhorn; approach by boat if necessary. A newer GPS trash-pile marker describes a dark cabinet by three stacked rubbish blocks; compare the fridge and cabinet clues before marking the pickup. GPS describes the top of the burning rubbish mound beneath a dark cabinet, near three stacked rubbish blocks; the other guides call the covering object a discarded refrigerator. district Draper Bay, game coordinates -8032, 4300 (provider system). Same rubbish-heap reference; not an extra pickup. County: Kelly. The Nov 26 GPS description instead identifies a black cabinet beside three stacked rubbish blocks at the top of the burning pile; compare the fridge landmark rather than assuming another pickup. current directory specifies cabinet beside three stacked waste blocks at the summit of the burning mound; compare older fridge landmark. Search the summit first; the cabinet and earlier refrigerator descriptions are competing landmarks for the same reported mound. 125-location route: #79.
+- Flamingo 2416: Northern Port Gellhorn: yellow bungalow on Gellhorn Avenue; compare the rooftop map pin. | Search southeast of the Old Post Road water tower. The other rooftop marker lies about 100 m northwest of Car Wash. Shoot from the street or climb to the roof. County: Kelly. 125-location route: #88. North of Wasteland Off-Road; roof by a couch.
+- Flamingo 5165: Grayson, Lummox; map X -5502, Y 6976. | Search outside the residence near the station. Community map lead; verify the breakable figure. 125-location route: #110. Northeast of Ledford Motorcycle Workshop.
+- Flamingo 5166: Moreau, Lummox; map X -3812, Y 7442. | Look for the ornament lying horizontally on a riverside boulder. Community map lead. 125-location route: #111. North bank northeast of 247 Gas - West Kalaga.
+- Flamingo 1536: Southeast Belpoint island, at the end of the docks. | Look along the dock planks at the water edge. One of six separate Belpoint pickups; shoot the black-and-white-beaked figure. Check beside the body at the pier tip. A filmed Mariana route also identifies the hanging sign over the dock; inspect the space between the posts. GPS labels this dock under Capri; compare the Belpoint source map. 125-location route: #28.
+- Flamingo 1537: Southeast Belpoint island, among the houses where flamingos are being burned. | Search in front of the large white house, away from the burning beach container. This is distinct from the small-white-house pickup. Check near the raised front steps; the filmed route shows a pickup beside the steps. GPS labels this house under Capri; compare the Belpoint source map. Reported: the Max Manhours sign as the landmark at the burning-house group. 125-location route: #29.
+- Flamingo 1538: Southeast Belpoint island, at the houses near the burning flamingos. | Check the outer corner of the smaller white house. The large white house has another separate flamingo. Inspect the side window and nearby bin at the corner; the filmed route shows a lit window. GPS labels this house under Capri; compare the Belpoint source map. Reported: a motto sign at the smaller house; distinguish from the Max Manhours sign. 125-location route: #30.
+- Flamingo 1539: Southeast Belpoint, beach with the burning cargo container. | Look INSIDE the burning beach container; a separate pickup lies outside near the campfire and chair. Approach the open end of the container on the sand; look low inside. Reported: the container beach halfway along the western side of the island; older guides call it southeast. Use the burning cargo rather than compass wording. 125-location route: #34.
+- Flamingo 1540: Southeast Belpoint beach, outside the burning flamingo container. | On the ground near the fire, a body and an overturned camp chair; the pickup inside the container is separate. The filmed route shows beach furniture beside the overturned chair. For a complete Belpoint sweep, check the pier, both white houses, and then the three beach-area figures; verify six total in Progress. Alternate search lead ID 2535 is a likely alias (same fire-side pickup and GPS pin); do not count it twice. The western-halfway-beach route in groups this campfire with the burning container; older sources describe southeast Belpoint. 125-location route: #33.
+- Flamingo 1541: Southeast Belpoint beach, shallow water beside the burning container. | Look ON TOP of the yellow shipping container in the water, not the burning one on shore. Distinct from the two shore pickups. A filmed route approaches the offshore container from the water; check the top first and the opening if needed. If only five of the six southeast Belpoint figures counted, revisit the small house corner and the separate yellow offshore container. The route groups the shallow-water figure with the western-halfway-beach burning-container site; direction differs from older descriptions. 125-location route: #35.
+- Flamingo 1542: Eastern edge of Watson Bay, beside the motel building. | Search the motel southwest corner among trash. The table, candlelit room and damaged-wall flamingos elsewhere in Watson Bay have separate entries. Look behind motel in rubbish heap. The screenshot-based guide places the rubbish against the southwest wall. Barred window and rubbish bags/boxes mark the motel corner. County: Mariana. GPS landmark: southwest motel corner nearest Paradise RV Park Bar, among discarded rubbish. 125-location route: #15.
+- Flamingo 1543: Garden of the eccentric house in central Key Lento. | Eccentric house with lights, inflatables and lawn ornaments. Shoot the single black-and-white-beaked bird from the street; yellow-beaked figures are decorations. GPS also describes the right-hand staircase; Reported: the house about 100 m southeast of Chip's Body Shop. Separate GPS entrance-stair marker 918220 is another search lead; exact overlap unknown. Look for purple and blue lights at the stair rail, multicolored porch rails and a giant pink inflatable. GPS marker 918185 locates the decorated-house stairs. The Surfside Drive guide identifies the right-hand figure at the decorated house. An illustrated route shows a decorated property near the Wonder Whale area with a large rooster ornament. Compare the house and the actual breakable bird; the location match is provisional. Push Square stop 5 identifies only the right-hand bird; the entrance-stairs lead ID 3794 is not proven to be a second figure. County: Mariana. video: map 1:13, porch at 1:18; this is a different property from the northern white-house stop. Leonida Guide illustrated stop 3: look in the crowded yard beside a large rooster ornament near Wonder Whale. 125-location route: #6. South of The Wonder Whale.
+- Flamingo 1544: Capri, Fortuna Street: front garden south of Tortoise Lake. | Look for pumpkins, hay bales, coffin and decorated driveway car. About 250 m northwest of Xero Gas Station; Chang Thai & Sushi is nearby. Identify the breakable figure among the ornaments. 125-location route: #22. North of Capri Classic.
+- Flamingo 1545: Front garden of locked house immediately west of Volcano Coffee Co. | Clovis Way lawn northwest of La Costa is an alternate reported location; it may be the same figure. The house is reported blue; inspect the middle of the lawn ornament group. Alternate pin is district-level only; use the existing pickup marker and written clues for the actual search. Clovis Way alternate: look for a peacock ornament beside a curved driveway on the northwest peninsula; overlap remains unresolved. 125-location route: #24.
+- Flamingo 1546: Outside La Costa, southwest Capri, about two blocks southwest of Hair By Clair. | Vela Rota Drive, in the lawn display outside La Costa; look for the white-and-black beak. Reported: this a hotel entrance garden (marker 60). Alternate pin is district-level only; use the existing pickup marker and written clues for the actual search. The curved brick drive beside the La Costa sign lies southwest of the green roundabout. Reported: the La Costa footage includes a collection notification; use the counter to distinguish it from nearby lawn ornaments. 125-location route: #23.
+- Flamingo 1548: Shoreline near the bridge toward Key Lento. | Also search a shoreline puddle on the small key toward Mile Zero; route reports may describe the same figure. Reported: the break in the low seawall; aim into the rocky shallows from the shore. Alternate pin is district-level only; use the existing pickup marker and written clues for the actual search. The illustrated route approaches the southern shore below the inland lagoon. screenshot identifies the rocky shallows within the low seawall gap. 125-location route: #5.
+- Flamingo 1550: Riquezas Keys. Enter the house beside the radar dish on the large southwest island. | Marker 918017. Check the accessible bunker beside the radar dome on the southern road loop, west of Mile Zero Air Station. Look for bird-warning graffiti and a sink in the candlelit room. Door number may be B-207 or D-207; minimap: Warehouse. Check the other candlelit pickup before counting. County: Mariana. 125-location route: #1.
+- Flamingo 3645: Belpoint Island; climb the lighthouse. | Climb the ladder to the gallery around the lighthouse lamp. Check for the black-and-white beak and destruction credit. Separate from the six southeast beach and house pickups; the other lighthouse-top map lead may match this one. 125-location route: #31.
+- Flamingo 3648: Surfside Drive, south of the north-bridge yard. | Look outside the house for a standing flamingo. Route-video report; compare with the eccentric-house and fire-hydrant pickups. Additional Key Lento map leads: mailbox (GPS 918472) and wall (GPS 918097); check whether these are separate from the existing yards. GPS also lists pin 918098 (X -4151, Y -7427); compare nearby yards. A separate filmed stop on the eastern side of Key Lento shows a planted corner near a pale building and a short fence rail by the docks; compare with this and nearby yards. Reported: a pale green house near the waterfront bend; inspect the grass below the window by the low palms. separately maps an eastern front garden (IG6_000822) and a western waterfront garden (IG6_000820); compare the eastern pin with the Surfside stop. The illustrated route locates a white-house corner south of Key Lento Kahuna; compare the existing Surfside pin before marking. Reported: a white house corner south of Key Lento Kahuna as a possible match; confirm the pictured property before checking this entry. video: Surfside Drive map 1:03, white-house mailbox and stone-edged flowerbed at 1:08; compare mailbox lead 3793. GPS directory pin 918097: Fleeca wall. 125-location route: #9. South of Key Lento Kahuna.
+- Flamingo 3738: Watson Bay; large excavation behind house. | Inspect the construction pit. Map-reported pin 918628. County: Mariana. The updated GPS list identifies Globe Oil Gas (Watson Bay) as the nearby landmark. GPS nearest landmark: Globe Oil; compare the excavation behind the house. 125-location route: #16. Southeast of Globe Oil.
+- Flamingo 5161: Corsair Key, Mariana; map X -1637, Y -4853. | Check among the living birds for a breakable ornament. Community map lead; compare the Key Lento northeast shoreline report before counting. 125-location route: #11. Southern tip of Corsair Key.
+- Flamingo 1549: La Perle, Vice City. Northwest of Tyrone's apartment, inside the C-shaped building's courtyard. | At ground level near the middle of the C-shaped block. Look for the black-and-white beak; do not confuse it with ordinary decorative flamingos. County: Vice-Dale. 125-location route: #68.
+- Flamingo 5162: Belville, Leonard; map X -1314, Y 2989. | Check the front of the mapped residence, near the commercial district. Community map lead; confirm a separate counter increase. Nov 27 GPS places the Belville front-yard report near Empowered Electronics, approximately X -1308 Y 2984; compare prior coordinate before marking. 125-location route: #97. North of Empowered Electronics.
+- Flamingo 5163: Richard Barebone State Park; map X -83, Y 5723. | One of two reported figures at the shared park marker. Check both ornaments and verify each separate destruction. County: Leonard. East shore near the wreck: inspect the rock just north of the wreck. 125-location route: #105.
+- Flamingo 5164: Richard Barebone State Park; map X -83, Y 5723. | Second reported figure at the shared park marker; separate placement is undocumented. Check the counter before marking. County: Leonard. East shore near the wreck: search the ground inside the wreck itself. 125-location route: #106.
+- Flamingo 5300: Vice City Oceanarium. | Inspect the green storage box beside the railing. Inside the aquarium, check the north edge of the long flamingo pond near the green cart. 125-location route: #48.
+- Flamingo 5301: Vice City Oceanarium. | Check behind the green box, separately from the figure beside it. Check the second figure by the same green cart on the north side of the long pond. 125-location route: #49.
+- Flamingo 5307: Bayside, building with chess game. | Take the elevator to the chess area. 125-location route: #64. Sumerian Hotel, floor 5, south side.
+- Flamingo 5308: Vice Decor District, Nola building. | Reach the roof via the east ramp. 125-location route: #71. Stairs and escalator east of Nola.
+- Flamingo 5310: Vice City, Zotico's Bar. | Check outside the entrance. 125-location route: #61. Roadside barrier south of Zotico’s.
+
+### Prior card location notes
+
+- Card 912: 912 | J.D. Wild | South West Lummox County, Grayson. Yellow box on the back deck of one of the houses north of the Pay 'n' Spray. | Alternate J.D. Wild pickup: northwest of Manatee Motel, follow the short curved side road to the ruined shack near Aminita Road. Search inside the dead alligator's mouth, not the shelves. The Grayson and shack copies satisfy the same card entry; check it only once. Map image marks the Grayson pickup; the second reported map shows the Grassrivers shack. Additional named Hamlet marker places the card in a wooden shed beside a dead alligator; compare the existing alternate shack report. Progress slot: 11. Pawn value: $20. Push Square independently identifies the Aminita Road settlement south of Hamlet and the decapitated reptile as the landmark. The Grayson container remains an alternate for the same card.
+- Card 913: 913 | Shovel | Kelly County, Port Gellhorn. Trailer on Wild Hog Point. | Inside the beach trailer, inspect the small table between the living-room chairs. Named marker describes a pickup between two small sofas; compare with the beach-trailer living-room table. Push Square places the isolated trailer on the western portion of Wild Hog Point.
+- Card 914: 914 | Blood Smith | Kelly County, Manifest Canyon. At the top of a treehouse. | The treehouse has a red tarp; inspect the floor next to the magazine pile. Approach the camp east of Rodgers Ranch & Shooting Range; ascend both ladders to the red-covered treehouse. map #427: Kelly County; red-tarp treehouse floor near magazines.
+- Card 915: 915 | Chico Bonez | Leonard County, Belville. In the garage northwest of Xero Food Mart. It can also turn up in a box on the pier south of Lake Leonida. | Alternate copy: Lake Leonida, southern shore. Follow the T-shaped jetty to its right-hand side and inspect the container. This and the Belville garage are two reported locations for the same Chico Bonez card; mark it only once. Additional reported pickup: Grisette Ave, Hamlet; behind the green-and-white home, search the wooden spectator stands at the backyard wrestling ring. This is the location marked by; other reported copies remain alternatives. The individual Hamlet marker corroborates the spectator-stand report; search near the drink can. Photo guide places the wrestling venue behind a white/green Grisette Ave house; check the timber spectator stands. Push Square confirms the Hamlet ring east of Boone Speedway; inspect its spectator benches. Prefer this illustrated lead to the unresolved garage/pier alternatives. map #173: Hamlet; wrestling ring seating.
+- Card 916: 916 | Judas Sterling | Vice City. On the roof of the abandoned stadium south of Gloriana Key. | Check the stone canopy over the waterside bleachers, beside a gnome. County: Vice-Dale. Enter Aqua Stadium, climb from the seating area to the elevated platform, then take the ladder; the card is immediately left on reaching the roof. map #198: Gloriana Key; stadium upper walkway ladder, hammer and gnomes.
+- Card 917: 917 | Axel Hughes | West Ambrosia. Backyard of a green and white mobile home. Black couch. | County: Kelly. The photographed mobile home is southeast of Biff's Gun Supply; inspect the discarded sofa outside. map #368: Port Gellhorn.
+- Card 918: 918 | Cherry O'Glade | Check inside the abandoned train car on the tracks at the southern corner of Breakwater Quarry. | Pawn value: $75. Push Square identifies Seabell Avenue beside the abandoned yellow railcar; the card is on the interior floor. map #339: Mariana County; disused railway car.
+- Card 919: 919 | Chrissy Deangelo | Front porch of Boulder Cabin by the door and a backpack, east Mount Kalaga National Park, near a river. | Push Square corroborates the porch pickup beside the entrance to Boulder Cabin.
+- Card 920: 920 | Danny McLean | East part of Watson Bay's north island. Beneath the punching bag by a magazine in a small workout area beneath a red house. | Pawn value: $20. Push Square describes the same red-house gym pickup but calls the area western Watson Bay; Warp Pipes places it on the eastern side of the northern island. Use the building and workout-area landmarks rather than the broad direction alone.
+- Card 921: 921 | Katie K | Rockridge. Corner of a roof ledge above the entrance of the Harper Simmons Legal Services building. | County: Vice-Dale. Enter Harper Simmons near Fleeca Field, use the elevator just inside on the right, then take the roof doorway opposite the stairs. Turn back toward the outdoor chairs and radio; inspect the wall.
+- Card 922: 922 | L.Heavy | Northwest Watson Bay. Ledge under a crane by a ladder over the water. | County: Mariana. Reported pawn sale: $20 (source L. Heavy, same set and Watson Bay location). Climb the crane ladder and follow the walkway to the ledge with an ashtray and discarded cans. map #047: La Perle; portable blue toilet.
+- Card 923: 923 | Luke X | South West Lummox County. Dresser by a bed inside a red and gray mobile home near SR-73. | Push Square corroborates the bedroom bedside cabinet in the southwestern Lummox trailer. map #490: Lummox County; trailer bedroom.
+- Card 952: 952 | Kalvyn | Vice City, Crosstown. rooftop of Big House Storage Inc / small phone box by the stairwell door. | Alternate pickup: Decor District, accessible building west of Roval Jewelry. Check the yellow container against the north wall. The Crosstown rooftop and Decor District copies satisfy the same Kalvyn card entry. Progress slot: 1. County: Vice-Dale. Contest year: 2016. A third reported pickup is on the low central rooftop of Harmony Plaza, Atlantic Avenue, Ocean Beach. All reported copies must match the same standard slot. Alternate illustrated pickup: Harmony Plaza on Atlantic Ave, lower central roof in southern Ocean Beach.
+- Card 953: 953 | Chastity | Vice City, Decor District. On a table at the back of a neon-lit garage full of robots, northeast of Stockyard Speedshop. | GPS corroborates the table at the back of the robot room. Progress slot: 2. County: Vice-Dale. Robot-doll encounter: a warehouse north of Stockyard with MVP PARKING signage. A Jason visit around 02:39 was reported; robots emerge from crates and may block the exit. Look for the Chastity card at the rear and verify the card name. Timing is a reported example, not a confirmed requirement. Contest year: 2015. A separate photographed Salton lead is the red bin below the display mannequin at Lusting Sensations, Westbrook Drive; retain the robot garage as the other reported copy. Alternate illustrated pickup: outside Lusting Sensations on Westbrook Dr, Salton; red trash bin beneath mannequin hand.
+- Card 954: 954 | Kalisha (Silver) | Lummox County, Bonanza. At the end of a dock southwest of the town. | Progress slot: 11. Contest year: 2013. map #488: Lummox County.
+- Card 955: 955 | Drake (Silver) | Mariana County. Beside a tent on the small island east of the Key Lento Pay 'n' Spray. | Reported: sand beside the tent and chair on a small island southeast of Key Lento; compare with the east-of-Pay n Spray clue. Other card variants: Gold, Bronze. Each grade counts separately. Pawn value: $300. Contest year: 2019.
+- Card 956: 956 | Drake (Gold) | burnt-out hut east of MacAlister Gold Mine. | Reported: the wooden workbench in the ruined mine-area house. The named Gold marker confirms a ruined enterable house in Lummox County; retain the mine-area directions. Other card variants: Silver, Bronze. Each grade counts separately. Contest year: 2019. Illustrated guide describes the mine-area derelict house’s wooden workbench; compare the existing burned hut.
+- Card 957: 957 | Drake (Bronze) | Kelly County. In the men's toilet in the northeast of Manifest Canyon. | Reported: the men's restroom at Three Needles Recreational Area on Moonstone Highway; compare with the Manifest Canyon clue. Reported: the Bronze card in a Kelly County men’s restroom; compare the named guide location. Other card variants: Silver, Gold. Each grade counts separately. Contest year: 2019. map #439: Kelly County; bathroom.
+- Card 958: 958 | Crystal | In a toilet stall southeast of Bunch Farms. | Reported: a red barn off SR-27, bathroom floor. Contest year: 2008. A player also reports a Port Gellhorn house with breakup graffiti after three encounters, but the images do not establish the pickup or trigger. Prefer the photographed SR-27 barn; three visits are not a verified requirement. Alternate illustrated pickup: restroom floor inside large red barn in northern Kelly County near SR-27.
+- Card 959: 959 | Beverly (Gold) [reported] | Northern Riquezas Keys; small island, search sand beside lone chair (best-supported reported site). | America’s Next Top Hooker: Beverly gold legacy card, 2014 winner. The extracted game-text roster lists Beverly in bronze, silver and gold; and Reported: the gold slot. Earlier app name Dominant remains a disputed guide label, not a second slot. Search candidates: northern Riquezas islet by a chair; Watson Bay chair; older eXputer southwestern Riquezas island by sun lounger, radio and abandoned jet ski. Reported: X -7994 Y -5403 with a conflicting identity. Do not assume these locations are identical. If previously checked as Dominant, confirm Beverly Gold in Record before relying on the checkmark. Silver ID 960 and Bronze ID 968 remain independent. supplies an individual northern Riquezas island search marker (IG6_000506);, and favor this same chair-side site. Treat it as the first search, not proof that all older location reports refer to it. Reported pawn-shop value: $2,700 for this card.
+- Card 960: 960 | Beverly (Silver) | Vice-Dale County. In a small garage in the northwest of South Vice-Dale County. | Reported: a cabinet in the detached garage behind the deserted Farmers Walk house. Other card variants: Bronze. Each grade counts separately. Contest year: 2014. Gold is represented by existing formerly Dominant; exact pickup disputed. Alternate illustrated pickup: barn-style garage behind abandoned house on Farmers Walk, northwest Bluegrass; second-lowest cabinet shelf. map #213: Vice-Dale County.
+- Card 961: 961 | Angel (Bronze) | The Sandbars. On top of the pier on the largest northern Sandbars island. A meteorite sits under the same pier. | The Sandbars pickup is on top of the pier on the largest northern island; the meteorite fragment is beneath that same pier. Collect both separately. Reported: the front ledge of the oyster kiosk at Blue Shell Oyster Farms; compare with the Sandbars pier clue. County: Kelly. Contest year: 2009. Illustrated guide points to Blue Shell Oyster Farms on the northern Sandbars island, ledge outside oyster kiosk; compare pier location.
+- Card 962: 962 | Angel (Gold) | Middle of Catalan Island. Rooftop railing of a large mansion. | Other card variants: Bronze, Silver. Each grade counts separately. Contest year: 2009. map #187: Rialto Islands.
+- Card 963: 963 | Angel (Silver) | Small walled electrical yard by the road, behind the Dome Depot buildings in Big Pine. Ground under a chair. | Other card variants: Bronze, Gold. Each grade counts separately. Contest year: 2009. map #332: Mariana County.
+- Card 964: 964 | Bambi | Western Ocean Beach. Harborside Ave. Ledge at the top of a staircase in the alley behind Ciao Mangione!. | County: Vice-Dale. Contest year: 2011.
+- Card 965: 965 | Boris (Bronze) | Northern Washington Beach. Atlantic Ave. Staff break room behind the 247 store and Xero station. Dirty mattress. | County: Vice-Dale. Contest year: 2017. map #214: Vice-Dale County.
+- Card 966: 966 | Boris (Gold) | Southeastern North Mariana County. NW 3rd Ave. Ledge at the entrance of a small building in an abandoned lot. | Other card variants: Bronze, Silver. Each grade counts separately. Contest year: 2017. map #336: Mariana County.
+- Card 967: 967 | Boris (Silver) | Southern Millport. Chestnut Dr. Big empty tank. Metal latch. | Other card variants: Bronze, Gold. Each grade counts separately. County: Lummox. Contest year: 2017. map #477: Lummox County.
+- Card 968: 968 | Beverly (Bronze) | Above the burning fields in western Belville. At the top of a cell tower next to a fallen chair. | County: Leonard. Contest year: 2014. Other grades: Silver ID 960; Gold reported roster identity, exact pickup disputed.
+- Card 969: 969 | Diego | Northern Tequesta. South Vice Ave. Tucked inside a magazine on the ground floor of the bridge control tower by the river. | Contest year: 2018. map #113: Tequesta.
+- Card 970: 970 | Kalisha (Bronze) | Eastern Mount Kalaga National Park. Sleeping bag at a small woodland camp near Forest Mill Rd. | Other card variants: Silver, Gold. Each grade counts separately. Contest year: 2013. map #487: Lummox County; Mount Kalaga camp sleeping bag.
+- Card 971: 971 | Kalisha (Gold) | Southeastern Capri. Capri water tower. | Contest year: 2013.
+- Card 972: 972 | Sapphire (Bronze) | Western Ambrosia. Sycamore Ave. Basement bedroom of a large red farmhouse. Nightstand. | Other card variants: Gold, Silver. Each grade counts separately. County: Kelly. Contest year: 2012.
+- Card 973: 973 | Sapphire (Gold) | Central Grassrivers. Small ledge of the stone tower on the west side of the road. | Other card variants: Bronze, Silver. Each grade counts separately. County: Mariana. Contest year: 2012. map #363: Mariana County; tower, use vehicle to reach damaged ladder.
+- Card 974: 974 | Sapphire (Silver) | Check inside the trunk of a car crushed by a landslide at the MacAlister Gold Mine in Moreau. | Other card variants: Bronze, Gold. Each grade counts separately. County: Lummox. Contest year: 2012.
+- Card 975: 975 | Skyla | Tequesta. SW 4th Ave. Beneath the pink chair at the reception entrance of the Velvet Palm Executive Motel. | County: Vice-Dale. Contest year: 2010. map #269: Key Lento; rooftop yellow container.
+- Card 992: 992 | Vicki | Kelly County, Gellhorn. On the floor by the toilet in the Starlet Motel office bathroom. | Reported copy available through Chapter 2. Alternate mapped copy: Southside, at SW 10th Ave and SW 11th St; reach the tallest apartment roof and look beneath a chair. Vice Keys reports the same standard card can be picked up after Checking Out. Enter the side passage of the tan Southside apartment block, use the red compact car to reach the low roof, then climb to the skylight and blue patio chair. Do not count both copies separately. Progress slot: 1. Open Reported: a Vicki card copy on the Starlet Motel reception bathroom floor beside the toilet; compare the existing Gellhorn copy, not a new card slot. map #106: Southside. directory #464: Starlet Motel office bathroom behind reception; reported inaccessible after Chapter 2. Treat as an alternate lead, not an established cutoff.
+- Card 993: 993 | Mario | Southside. On the edge of the roof of the Vice-Dale County Water and Sewage building on the edge of VCIA and Southside. | Alternate location: X -2154.7, Y -1876.2. Card profile: ladies-night performer. map #225: Vice-Dale County.
+- Card 994: 994 | Harley | Kelly County, Port Gellhorn. On the seat of a small booth on the east wall Delights strip club; can still be collected later by re-entering. | Progress slot: 3. Pawn value: $20. Alternate location: X -6363.3, Y 3578.9. map #200: Bluegrass; funeral home roof.
+- Card 995: 995 | Cyrus | VCIA. On the side of the fridge in the kitchen of the second to last apartment on the right side of the top floor of the Park Apartments building in eastern VCIA. | Alternate location: X -1637.8, Y -580.8. Card profile: ladies-night performer. VicePulse identifies a Park Apts third-floor Cyrus pickup beside Octane Plutus; El Joven Blvd is the additional street clue. map #085: Salton.
+- Card 996: 996 | Amber | Kelly County, Draper Island. South edge, yellow phone box on the north side of a building near the road guard posts. | Alternate Amber pickup: Ocean Beach, west of Cafe Orquidea. Climb the stairs in the adjoining building farther west, drop onto the target roof, and check its yellow container. This is another copy of the Draper Island card, not a second checklist item. Another named map report places Amber at the Agricore mining tower in South Leonard County, beneath a chair on the entrance ledge. Progress slot: 5. Alternate location: X -1854.8, Y 1565.9. map #531: Leonard County.
+- Card 997: 997 | Lance | Ocean Beach. On top of the desk in the lifeguard stand on the south coast of Vice Beach. | County: Vice-Dale. Alternate location: X 2188.4, Y -497.8. Card profile: ladies-night performer. map #159: Ocean Beach.
+- Card 998: 998 | Crystal | Downtown. On top of a stone balcony under a chair in an alleyway off of East Royale St in Downtown. | Alternate location: X -478.3, Y -163.7. map #027: Downtown.
+- Card 999: 999 | Tracy | Vice City, Salton. rooftop room on the upper floor of the building east of the Hit 'n' Run VC - Salton race start. | Alternate map report: east Salton, the riverside Vice-Dale Water Dept. building, upstairs storage-room floor. For free roam access, the rear ladder of the Water Department reaches the rooftop level; check the upstairs room near the folding chair. Progress slot: 8. Alternate location: X -1235.8, Y -413.6. map #097: Salton.
+- Card 1000: 1000 | Nevaeh | Lummox County, Bonanza. South of town, building half falling off a cliff. | Search the workbench in the damaged barn. Progress slot: 9. Alternate location: X -3896, Y 8338.1. map #495: Lummox County.
+- Card 1001: 1001 | Kandi | Little Cuba. On top of the toilet in the bathroom of the first apartment on the second floor above Farmacia Tu Salud on the corner of Northbrook Dr and NW 4th Ave. | County: Vice-Dale. Alternate location: X -1204.8, Y -40.2. map #059: Little Cuba.
+- Card 1002: 1002 | Perla | Balsero. On top of an electrical box against the control building above the trainyard in northern Balsero. | County: Vice-Dale. Alternate location: X -2331.2, Y 1471.5. map #544: Leonard County.
+- Card 1003: 1003 | Lucky | La Perle. On top of a dresser next to a bed in the bedroom of the mobile home on the corner of Caldonia Blvd and NW 9th Ave in La Perle. | Alternate location: X -729.7, Y 1573.5. Card profile: ladies-night performer. map #049: La Perle.
+- Card 1004: 1004 | Daisy | La Perle. On the side of a cork board on the wall of the kitchenette in the back of the Xero gas station in northern La Perle. | County: Vice-Dale. Alternate location: X -607.3, Y 1917.9. map #040: La Perle.
+- Card 1005: 1005 | Jason | Port Gellhorn. Delights Cabaret restroom counter. | Help the Delights dancers during Chapter 2; after the Chapter 3 reopening text, search the restroom counter. County: Kelly. Alternate location: X -6381, Y 3587.5. map #384: Port Gellhorn.
+- Card 1006: 1006 | Thelma | Key Lento. Find the gray tower between the waterfront and highway, near Nifty Threads Islandwear. Climb over the chain-link gate by the Badger building and enter the warning-marked gray tower door. | Climb the interior ladder to the control room. Thelma is on the desk between the control cabinet and small TV, beside a pink magazine. The SM-69 Sniper is outside on the balcony. Alternate report places the pickup at the top of the tower rather than the control room a floor below; inspect both. eXputer lists slot 4 for the Key Lento control tower pickup. Confirm displayed identity and grade. County: Mariana. Pawn value: $20. Alternate location: X -2644.2, Y -6033.4. map #272: Key Lento. directory #273: Key Lento; rear yellow container (alternate). Possible alternate or duplicate marker; no additional collection credit. A pawn-shop map screenshot reports $20 after this pickup; the illustrated tower approach uses stairs and two ladders.
+- Card 1007: 1007 | Nicole | Vice-Dale County, Hamlet. In the top right apartment of the middle row of buildings south of the prison. | On Formosa Ave, check the middle apartment block, second unit from the right; search the bedroom nightstand. Alternate location: X -2686.1, Y -3176.5. map #182: Hamlet.
+- Card 1008: 1008 | Chip | Watson Bay, Kingston Rd riverside house; bathroom toilet-seat report. Alternate guide places Chip in a bedroom of the north-end house. | Alternate report: the riverside house off Kingston Rd, bathroom toilet seat. Room location differs between guides. Alternate location: X -4928, Y -2996.3. Card profile: ladies-night performer. map #305: Watson Bay.
+- Card 1009: 1009 | Cleo | Lummox County. building south of Kalaga Reservoir. | Reported at Dawson Dam near Kalaga Reservoir; check the supply closet. At the reservoir building, inspect the large battery against the rear wall of the supply closet. Alternate location: X -2879.4, Y 6549.1.
+
+### Card progress and meteorite reconciliation (2026-12-04)
+Progress numbers follow the in-game-order lists; route numbers were not used. Georgia (Purple) matched Georgina by construction-site location; color terminology otherwise retained. Immigrintasma (Blue) and Oskar Wolff (Teal) match the location for slots 24 and 5 respectively; source color labels differ or are absent. No IDs allocated. GTABase lists 153 markers; GTA6GPS lists 51. Counts include groups or alternate reports and are not a game total. The helicopter and toilet wreck references remain separate pending identity confirmation.
+
+Prior mixed card notes:
+- 634: reported slot 18 for this pickup. Guide Pink variant matches the apartment; confirm Dusty Pink artwork.
+- 1075: eXputer lists slot 20 for the Permit Keys boat party; source does not name grade pickup. Confirm displayed identity and grade.
+- 1104: eXputer lists slot 6 for the Deep Red, Hoffman Observatory pickup. Confirm displayed identity and grade.
+- 1107: eXputer lists slot 17 for the rear of construction building; source does not name grade pickup. Confirm displayed identity and grade.
+- 1113: reported progress-list slot 15 (guide spells name Captain Kreuks; catalog Krueks).
+- 1176: eXputer lists slot 5 for the hunting-supplies noticeboard; source does not name grade pickup. Confirm displayed identity and grade.
+
+Prior meteorite notes (retained for reconciliation):
+- 2419: Approach the whale to trigger the reported burst; search the sand among the objects it expels.\nAmong the expelled debris, look by the wheelchair on the sand. The GPS region label differs from the Capri report; verify the actual whale site.\nAlternate location: beached whale.\nCurrent GPS directory describes a beached whale near Gellhorn International Raceway expelling a fragment; this district differs from the Capri shoreline report. Do not use the raceway marker to certify the Capri site.
+- 3654: Enter the main fuselage and inspect the seating area. Map-reported pickup.\nThe aircraft report specifies a seat inside the main fuselage.\nCounty: Mariana.\nAlternate location: jet dive site (seat).\nAlternate location: fragment at the jet dive site — Seat in the Fatal Incursion fuselage.\nReported fragment rests on a passenger seat within the main fuselage.
+- 5296: Dive from the yellow platform; collect the fragment under the structure before entering the hatch. Separate from the safe pickup.
+- 5299: Dive from yellow platform with scuba gear. Fragment beside the computer.
+- 5320: Search the cargo hull southeast of the helicopter wreck.
+- 5321: Dive beneath the submarine.
+- 2050: Selkie Hole has five separate underwater fragments. With scuba gear, enter the underwater tunnel from the entrance-dock side; search the passage for the first two fragments before surfacing inside the cave. Mark this entry only for one pickup actually obtained. Check near the mouth of the submerged passage before swimming deeper. The map also reports a fragment near the cave entrance. Five individual community map pins are available from Chunk 1. Map order is not collection order; exact numbering is unresolved. Mark each entry only after obtaining a distinct fragment.\nCounty: Kelly.\nmaps only the cave entrance search area; this is not a sixth pickup and does not assign an individual cave pin to Chunk 1.\nA filmed route shows a pickup amid pale rock formations before the Explorer's Knife; another appears in a low, dark passage afterward. Their numbering against the five map markers is uncertain.
+- 2051: Second pickup reported in the initial submerged tunnel at Selkie Hole. Search the tunnel passage before surfacing inside the main cave. Guide gives no individual coordinates for either tunnel fragment; count each actual pickup separately. The five community map pins describe a shared cave route; the app retains up to four references per entry. Map order is not collection order; exact numbering is unresolved. Mark each entry only after obtaining a distinct fragment.\nCounty: Kelly.\nThe additional cave-access map is under ID 2050; the cave group pins describe shared navigation and their pickup order is not established.
+- 2052: After finding two pieces in the entrance tunnel, surface inside Selkie Hole, face the deep central pit, and dive again. Search the lower waterways for three more fragments; precise positions of pieces 3-5 are not individually mapped. Mark only when collected. The five community map pins describe a shared cave route; the app retains up to four references per entry. Map order is not collection order; exact numbering is unresolved. Mark each entry only after obtaining a distinct fragment.\nCounty: Kelly.\nThe additional cave-access map is under ID 2050; the cave group pins describe shared navigation and their pickup order is not established.\nNov 27 GPS route: surface after the previous pickup, then dive through the central hole again to reach the third piece.
+- 2053: One of three separate fragments reported in the deep central pit waterways of Selkie Hole. Surface inside the cave after the first tunnel, turn toward the large pit, dive again and sweep the submerged branches. Individual placement is not confirmed. The five community map pins describe a shared cave route; the app retains up to four references per entry. Map order is not collection order; exact numbering is unresolved. Mark each entry only after obtaining a distinct fragment.\nCounty: Kelly.\nThe additional cave-access map is under ID 2050; the cave group pins describe shared navigation and their pickup order is not established.\nNov 27 GPS route: surface and return through the central opening to reach the next piece rather than assuming the previous position is the next credit.
+- 2054: Last of five reported Selkie Hole underwater pickups. After the two initial-tunnel fragments, use the deep central pit for the remaining three; search unvisited branches and verify each pickup in-game. Exact per-fragment coordinates are unavailable. A map reports a fragment near the cave exit before the lake; compare collected pieces. The five community map pins describe a shared cave route; the app retains up to four references per entry. Map order is not collection order; exact numbering is unresolved. Mark each entry only after obtaining a distinct fragment.\nCounty: Kelly.\nThe additional cave-access map is under ID 2050; the cave group pins describe shared navigation and their pickup order is not established.\nNov 27 GPS route: take another surface-to-centre dive for the final reported piece; verify that the fifth distinct fragment was obtained.
+- 2073: Guide-listed chunk #26; inside the downstairs office of the Sands of Time retirement home, beyond the pool table. Another current route guide places a meteorite here; use Focus at night if it is hard to see. Full game total unknown. The office pickup is beside the pool table; the outdoor pool has a separate reported fragment. Map reference: about 250 m north of Leith River. now lists the fragment itself, rather than only a nearby landmark.\nInspect the office desk for the reported fragment.\nCounty: Leonard.\nReported: the lower office desk beyond the pool table.\nNov 27 GPS identifies the downstairs office beyond the pool table at Sands of Time.
+- 2521: Look for the glow indoors after dark. Map reference: about 450 m north of Emerald Springs; GPS describes a second-floor pickup. Reported: the Emerald Springs Country Store area; the fragment is reported on the second floor after entering from the roof.\nCounty: Kelly.\nAlternate location: Ambrosia 7 (roof entry).
+- 3656: Search the outdoor pool behind the building. This is separate from the office fragment.\nCounty: Leonard.\nAlternate location: pool (outside rear).\ndistinguishes the outdoor pool from the office pickup.
+- 3657: Look beneath the partially buried concrete pipe.\nCounty: Leonard.\nlabels the partially buried pipe site Millport rather than Waning Sands. Compare these reports before counting separately.\nAlternate location: Waning Sands 6 (concrete pipe).
+- 4288: Reported individual fragment below the rocket engine nozzle (pin 918818). Reported: the engine-adjacent search area; verify separate pickup in game. WAiNK scan is ID 1277.\nNew GPS route places the fragment at the rocket engine nozzle’s foot, near Moreau Hunting Ground.
+
+
+### December 4 — Liberty City cards, fragment locations and flamingo routes
+Map list numbers are not progress-menu slots. The three Liberty City sets remain incomplete for verified in-game slot numbering. Random yellow-box finds are not fixed pickup evidence. The 156 meteorite map markers do not establish a unique fragment total. The Sands of Time roof, Facility 5 southeast seabed, additional fishing-boat cabin and cave-exit locations require identity reconciliation before new IDs are allocated.
+
+Previous wording retained for reconciliation:
+- 672: Leonard County, Belville. In a phone box on the back of the Cellerica warehouse (large building east of Brilliant Cuts jewelry store). | Progress slot: 2.\nReported alternate standard Garth Buxton copy: check the southwestern dock of Little Hardin Island. Same card identity if the in-game grade matches.\nPawn value: $20.\nCard family: illustrated.\nNew illustrated alternative: Seabell Ave, Watson Bay, a red-and-white waterside trailer. Inspect beneath the porch chair; the Belville and Little Hardin reports remain separate leads.
+- 675: Vice City, Port Vice City. On the big wooden table just Storage doors at Port VC Terminal on Gulf St, reached through the open warehouse shutter during the Chapter. | Map guide does not specify a color; the Port VC Terminal table matches. Reported: a Terminal E baggage-room central table; the earlier map refers to Port VC Terminal. Treat these as alternate reported pickups for this same card.\nThe warehouse access report names Chapter 5, Doggie Bag.\neXputer lists slot 23 for the Silver, Port VC Terminal pickup. Confirm displayed identity and grade.\nCounty: Vice-Dale.\nIllustrated guide independently names Terminal E baggage room at the northwest end of Port Vice City; use the central table. The older Chapter 5 shutter route remains a separate access report.
+- 676: Key Lento, Mariana County. box in a garage in the middle of the island. | Alternate report: North Vice Avenue A bus stop, ground beside bench; Key Lento garage pickup: unknown.\nThe complete photo roster favors the North Vice Ave A stop in Downtown; inspect ground beside the bench. Do not assume the Key Lento garage is a second required pickup.\nmap #029: Downtown.
+- 677: East Lummox County. Shoe rack at the back entrance of a gray house on the east side of Lake Tallaloko. | Other card variants: Gold, Silver. Each grade counts separately.\nThe illustrated roster corroborates the gray Lake Tallaloko east-shore house, specifically the top of the rack by its rear door.
+- 679: Northwestern Capri. Second shelf of a storage cabinet on the garage wall of a pink house on Clovis Way. | The map directory identifies the Silver variant, but its marker URL retains the Purple label; verify the card color in-game.\nmap #426: Kelly County; bedroom in blue house with Buddy Krever ads.
+- 682: Southwestern Watson Bay. Ledge under the privacy wall behind the blue apartment building on Longship Dr. | County: Mariana.\nReported pawn sale: $125 (source label Blue; variant match by name, set and location).\nmap #306: Watson Bay.
+- 690: Shore Dr. Ocean Beach. Outdoor hallway on the second floor of the Atlantis Hotel. Half wall. | Other card variants: Gold, Bronze. Each grade counts separately.\nmap #158: Ocean Beach.
+- 691: Oldby Island. Vineyard Dr. Beneath the chair on the middle roof by the roof door, behind Sole Bros Discount Footwear. | map #133: Vice Beach.
+- 692: Eastern Belville. Corner of the garage of a white villa at the end of the Caravel Ct cul-de-sac. Counter. | Other card variants: Deep Red, Silver. Each grade counts separately.\nCounty: Leonard.\nmap #542: Leonard County.
+- 694: Southwestern Balsero. Wooden table against the wall at the east end of the Tisha-Wocka Flea Market. | map #006: Vice City; market desk by radio.
+- 713: Vice-Dale County, Hamlet. back room of LTD Food Mart. | Map guide calls this variant Blue; the Food Mart location matches. Reported: Alexander Avain inside the Hamlet shop; the guide identifies the Navy Blue variant.\nProgress slot 8; alias: Blue.\nPhoto guide places the LTD on Cicada Ave.
+- 717: Key Lento, Mariana County. Enter the rectangular building immediately south of the Rusty Anchor and check the box inside. | Alternate reported location: upper rear balcony of the tan waterfront house on Catalan Blvd; check the corner sofa. This differs from the Key Lento report; verify the card identity before marking it found.\nComplete illustrated roster corroborates the Catalan Blvd waterfront-house balcony in Waning Sands; retain the Rusty Anchor lead as an unverified alternate.\nmap #514: Waning Sands.
+- 719: Mariana County, Riquezas Keys. In the northern watchtower on the large southwestern island. | Another guide points to the rusted tower near the western shore of the southernmost island; verify the gold variant. Reported $3,150. Reported: a blue plastic chair on the tower platform as the pickup reference. A named Gold marker describes a pylon-top pickup without a specific region. Compare this with the existing Riquezas Keys tower report before counting another location.\nThe gold Noah Marcus guide identifies the radar-dome island as the landmark for the northern lookout; compare the existing western-shore tower clue.\nPawn value: $3,150.\nThe illustrated roster places the blue-chair pickup on the tower near the western shore of the southernmost Riquezas island; verify against the older radar-island report.
+- 722: SW 4th St. Tequesta. Ledge of the top parking level by a pay kiosk, under the Vice Seven Condominiums. | map #110: Tequesta.
+- 724: Ocean Beach. Thompson Ave. Beneath the folding chair by the roof door on top of the large commercial building. | Other card variants: Gold, Bronze. Each grade counts separately.\nmap #145: Ocean Beach.
+- 727: NW 9th Ave. La Perle. Second-lowest shelf by the TV in the fourth apartment, third floor of the Imperial Plaza. | Other card variants: Gold, Silver. Each grade counts separately.\nPhoto guide: face southeast when locating the fourth unit.\nFacing southeast on Imperial Plaza's third floor, enter the fourth apartment; inspect the shelf beside the TV.
+- 729: Garage home gym in front of a large villa on the peninsula northwest of Capri. Corner of the counter. | Other card variants: Bronze, Gold. Each grade counts separately.
+- 735: Longship Dr. Southwest Watson Bay. Electrical box on the platform over the water between Yellow Jack Sports Bar and a shed. | Alternate clue: behind the ATM by a door at Yellow Jack Sports Bar.\nPawn value: $20.\nCard family: illustrated.\nFind the ATM off Longship Dr; the platform and electrical box lie behind it between the bar and shed.\nmap #321: Watson Bay.
+- 753: Vice Beach, Washington Beach (Oldby Island). On a board in the upper hallway of Ajax Gym; reach it via the rooftop from Lucia's private room or the door behind the. | Map guide calls this variant Red; the Ajax Gym location matches. Map calls the card Red rather than Deep Red and places it on the wall during Blood Sweat and Gear; compare the Ajax Gym board.\nAt the upper gym level, search the board behind the treadmills.\nProgress slot 11; alias: Red.\nPhoto guide names Ajax Gym on Vickery Dr; third floor, door behind treadmills into staff corridor.\nVickery Dr Ajax Gym route: staff hallway accessed from the third-floor treadmill area; inspect the side of the corkboard.
+- 755: Key Lento, Mariana County. On the fireplace of the break-in house in north-central Key Lento, the same house that holds Trigger Happy (Issue 99). | Inside the break-in house in north-central Key Lento, inspect the fireplace. The same Sunset Dr waterfront house also contains a Trigger Happy magazine copy on the dining table. Read the magazine separately. Reported: a cabinet beside the bookcase in the upstairs room; compare this with the fireplace report. Atlas lists the named pickup near Wonder Whale at X -2824, Y -6217; confirm against the existing house directions. A named Key Lento marker reports the card beneath an upstairs TV stand in a house requiring entry; compare the fireplace and cabinet reports.\nPush Square also reports a pickup beneath the TV; prioritize checking that position over the older fireplace report, but verify the card.\nPawn value: $20.\nThe complete illustrated roster favors the white Sunset Dr waterfront house in southwestern Key Lento, shelf beneath the television; fireplace is an older conflicting report.
+- 761: Gulf St. Port Vice City. Staff hallway behind reception at Fire Rescue Station 35. Uniform shelf. | Photo guide names Fire Rescue Station 35 on Gulf St; staff corridor behind reception, top of uniform shelves.\nCheck the top of the corner uniform shelving in the staff corridor behind reception.
+- 771: Check inside the safe on a dresser in the bedroom of a brown and tan camper under the I-97 bridge, between Crosstown and La Perle. | Named Gold marker reports a safe-side pickup; existing camper safe directions remain the primary clue.\nOther card variants: Silver, Bronze. Each grade counts separately.\nGPS reports a code clue at the door and a dog at the Gold safe site; compare the camper safe report before treating this as a separate location.\nThe illustrated roster corroborates the safe in the bedroom corner of the brown-and-tan camper beneath I-97; verify the local combination.
+- 773: Grayson. Graveyard in front of the rundown church off SR-45. Leaning against an unmarked gravestone. | Other card variants: Gold, Silver. Each grade counts separately.
+- 774: Longship Dr. Western Watson Bay. Glass ledge atop the tallest tower over the water of the Bitehouse restaurant. | Pawn value: $3,150.\nmap #320: Watson Bay; Bitehouse north roof tower top.
+- 775: Eastern Gellhorn. Front porch railing of a large blue farmhouse near US-183. | A named Silver marker is near Leonida State Prison; compare the eastern Gellhorn farmhouse before marking.\nOther card variants: Bronze, Gold. Each grade counts separately.\nCounty: Kelly.\nmap #463: Kelly County.
+- 2054: Selkie Hole / Emerald Springs | Search the remaining lower tunnels and the passage near the cave exit before reaching the lake. Exact position Unconfirmed.
+- 2073: Waning Sands. Sands of Time retirement home. | Downstairs office beyond the pool table: inspect the desk. Separate fragment in the outdoor pool. Use Focus after dark.
+- 2413: Watson Bay. Check the small cave just off the road. | Reported breakable flamingo inside the cave. A matching small roadside cave is mapped in Northern Grassrivers at X -4760, Y -2408. Compare the Watson Bay marker before marking.\nCounty: Mariana.
+- 2513: Key Lento. Search the sand beside the washed-up carcass near a small water inlet. | meteorite pin 008. Reported: the carcass at Abismo Key, near the inlet.\nCounty: Mariana.\nSearch the seaweed on the sand a few steps inland of the water.\nAlternate location: Key Lento 7 (inlet carcass).\nAlternate location: Key Lento 7 — Sand near carcass and inlet.
+- 2514: Goose Key. North shore near Mile Zero Air Station. | Check next to the carcass used for the WAiNK scan. pin 009. Also inspect trees by the air-station peninsula north-shore carcass. Map reference: about 500 m north of Weather Radar.\nAlternate location: Watson Bay 1 (Goose Key carcass).\nAlternate location: Watson Bay 1 — Goose Key carcass; source groups under Watson Bay.
+- 3588: Watson Bay beach: under an overturned wooden dinghy near a partly submerged boat; pin #4. | Map reference: about 350 m west of Permit Keys.\nCounty: Mariana.\nAlternate location: Watson Bay 3 (dinghy).\nReported: a half-submerged boat beside the overturned dinghy.\nAlternate location: Watson Bay 3 — Upturned dinghy beside partly submerged boat.
+- 3591: Key Lento: beneath spreading tree canopy at meteorite pin #10. | County: Mariana.
+- 3595: Capri shoreline: dive or search below dock at meteorite pin #19. | Potential matching community report describes a small dock beside a hut and a pointing green figure; compare lead ID 4290 before treating these as separate fragments.\nAlternate location: Capri 6 (dock).\nAlternate location: Capri 6 — Beneath dock.
+- 3644: East of Little Hardin Island, Leonard County. | Dive from the yellow platform, enter hatch and search the laboratory interior.
+- 3656: Waning Sands, pool house with the pool-table office. | Search the pool behind the retirement home. A woman sunbathing there may offer a meteorite (Unconfirmed). Separate from the office pickup.
+- 3671: Northern shore of Hyde Island. | Check beside the overturned white rowboat. Separate reported map stop from the western inlet bridge.\nCounty: Lummox.\nAlternate location: Ambrosia 11 (overturned white boat).\nAlternate location: Ambrosia 11 — Overturned white rowboat; source uses Ambrosia region rather than Hyde Island.
+- 3672: Small rocky island in the Featherstone channel. | Climb to the summit and check for the glowing fragment; mapped search area.\nAlternate location: Ambrosia 12 (islet summit).\nAlternate location: Ambrosia 12 — Small-island summit; source uses Ambrosia region rather than Featherstone.
+- 3741: Mariana County; paired flamingos at GPS pin 918457. | Look inside the wooden crate. One of two reported figures. Both records intentionally share one map pin near Boone Speedway; the guide describes two ornaments, one in a crate.\nThe updated GPS list explicitly places the two-figure site near Boone Speedway elimination races; the crate contains one figure.\nGPS now labels the crate pair near Boone Speedway: Elimination Races; preserve the Mariana region as a source label, not a verified county.
+- 3742: Same paired site as the wooden crate; GPS pin 918457. | Look around the crate for the second figure; verify both breakable birds separately. Both records intentionally share one map pin near Boone Speedway; the guide describes two ornaments, one in a crate.\nMap: the paired site near Boone Speedway elimination races; compare the second figure with the crate pickup.\nGPS now labels the shared two-figure pin near Boone Speedway: Elimination Races; look for separate counter credit after the crate pickup.
+- 3743: Port Gellhorn; mapped wooden terrace. | Check beneath the deck. Port Gellhorn route #2; reported site.\nCounty: Kelly.\nAlternate location: Port Gellhorn 8 (terrace).
+- 3744: Port Gellhorn; water near a crate. | Dive beside the crate. Port Gellhorn route #4; distinct from the land crate report.\nCounty: Kelly.\nAlternate location: Port Gellhorn 10 (submerged crate).\nAlternate location: Port Gellhorn 10 — Submerged crate.
+- 3746: Ambrosia; mapped roadside or terrain ditch. | Look for red glow in the ditch. Ambrosia route #18; Reported. Map reference: about 350 m southwest of Saint Attaway Islands.\nCounty: Kelly.\nAlternate location: Ambrosia 9 (ditch).\nAlternate location: Ambrosia 9 — Red-glowing ditch.
+- 3782: Mount Kalaga; small cavern below a waterfall. | Inspect the cave behind or beneath the falls; exact waterfall unknown. The source is a community comment only; no exact map or waterfall name is confirmed.\nCounty: Lummox.
+- 3793: Key Lento; GPS marker 918472. | Inspect behind the mailbox at the marked property. Compare with Surfside Drive and the north bridge yard; mark only if the counter advances. The illustrated property has a white mailbox on the eastern docks bend; look under the window in the planted rock bed.\nThe illustrated mailbox stop shows the figure in a front yard near the street-facing mailbox; compare the property before counting another mailbox target.\nCounty: Mariana.\nvideo 1:08 matches a mailbox beside the white-house corner; compare Surfside Drive ID 3648; no separate destruction established.\nGPS nearest landmark: Key Lento Kahuna.\nGPS nearest landmark: Kahuna; check near the mailbox.
+- 3794: Key Lento; GPS marker 918220. | Check beside the entrance steps. Compare with the decorated-house pickup and nearby yards; distinct counter credit is unknown.\nCompare the decorated-house stairs in ID 1543; GPS pin difference alone is insufficient for independent credit.\nCounty: Mariana.\nGPS nearest landmark: Wonder Whale; the decorated property is the reference, not an extra pickup.\nGPS nearest landmark: Wonder Whale; inspect the entrance stairs.
+- 3795: Watson Bay; GPS marker 918625. | Check directly at the doorway. Compare with the Kingston Road backyard and other Watson Bay stops; mark only for a new destruction.\nCounty: Mariana.\nGPS nearest landmark: Boiled Peanuts Stand; check the doorway.\nGPS nearest landmark: Boiled Peanuts; search at the doorway.
+- 3796: Watson Bay; GPS marker 918627. | Look in the flower bed at the map pin. Verify the black-and-white beak and a new counter increase; may overlap a nearby yard.\nCounty: Mariana.\nMap: Jim's Mini Mart as the nearby landmark; inspect the flower bed.\nGPS nearest landmark: Jim’s Mini Mart; inspect the flower bed.
+- 3911: Port Gellhorn; Gellhorn Outfitters, X -6763 Y 3937. | Position-only report. Check the marked property; may overlap another Port Gellhorn entry.\nCounty: Kelly.\nThe Nov 26 GPS directory identifies Gellhorn Outfitters as the nearest landmark; verify the marked property.\nThe Nov 27 map names Gellhorn Outfitters and shifts the listed coordinate to X -6763, Y 3937; original coordinate retained as an approximate prior reading.\nCurrent directory gives X -6763 Y 3937 for Gellhorn Outfitters, rather than earlier X -6756 Y 3927. Use existing map pin to compare.\nCurrent Gellhorn Outfitters landmark promoted to location field; older coordinate remains in notes.
+- 5314: Little Hardin Island, Leonard County. | About 200 m south of St. Lucia Lighthouse; nearby yellow loot box.\nTwo figures lie in separate rocky shore hollows south of the lighthouse; compare the existing marker with route #107 and #108 before marking. Exact match Unconfirmed.
+- 5318: Southeast of Gloriana Key. | Dive beside the tentacles surrounding the wreck.
+- 5319: South of Key Lento. | Dive beneath the fishing wreck, east of Mile Zero.
+- 5322: Southeast of Shoeless Keys. | Scuba dive at the yacht wreck.
+- 5323: Southeast of Shoeless Keys. | Scuba dive at the sailing wreck.
+
+## Weapon acquisition reconciliation — December 4, 2026
+
+Monty’s later pool pickup and McClane access across endings remain unconfirmed. The Dumpster Lawyer guides disagree on encounter numbering; the three-location route is retained as a search route, not a mandatory fixed sequence. The GTABase weapon map links resolve to the shared directory in the available browser; only independently resolved item links were added as individual maps.
+
+Previous descriptions retained for reference:
+
+- 401 Mercenary LMG 6: Port Vice City cargo yard; northern yellow Scoop container. Approach from the waterside or climb the container stacks. | Machine gun. Sweat School cites a reported container identifier PCNU 623405 near the Bilgeco stacks, reached from the quay; the guide reports a Chapter 3 lock-cutting tool requirement. Container color differs between reports. / Reported in-game ratings: damage 6.8; accuracy 3.6; handling 2.3 (out of 10). / County: Vice-Dale.
+- 422 Little Friend W-10 (Micro SMG): Sunlite Motel, Shore Drive, Ocean Beach; blood-stained room on the second floor. | Reported named micro SMG pickup; the unnamed Micro SMG lead may refer to another weapon. Sunlite Motel: reported crime-scene room on second floor. / County: Vice-Dale. / reported game ratings: damage 4.2, accuracy 3.4, handling 6.6, range 3.2, capacity 50. / enter via stairs below the red awning; right-hand upstairs room.
+- 3751 Brian's 1922: Hamlet; rear of a ventilation business. | Reported personal sidearm; exact entry route unknown. / Published game stats: capacity 8; damage 5.5, accuracy 5.1, handling 8.1, range 4.6 (game ratings). / Unconfirmed / County: Vice-Dale. / Reported variant appearance: worn finish.
+- 3752 Convict Kalinga .50: Barn north of Leonida State Prison. | Use the escaped-prisoners barn entrance; follow the collapsed underground passage to the dead prisoner. Reported free pickup. / Published game stats: capacity 7; damage 7, accuracy 4.2, handling 7.4, range 5. The collapsed tunnel is also reported as a direct approach near the prison. / Unconfirmed
+- 3755 EJ's K17: Manifest Canyon; railway tracks. | Reported beside dirt racer EJ's body; exact spot unknown. / Published game stats: capacity 17; damage 4, accuracy 4.5, handling 8.5, range 3.8 (game ratings). / Unconfirmed / County: Kelly. / After the Chapter 2 armored-truck job, retrace the route to EJ’s crash site. Collect his K17 and $4,000. Exact recovery window Unconfirmed.
+- 3756 Low Point Nipper .38: Little Cuba; roof opposite the Payday Loans store. | Look inside the ventilation shaft for Lucia’s prologue pistol. / Capacity: 8; damage 2.8, accuracy 3, handling 9, range 3 (game ratings). / County: Vice-Dale.
+- 3766 Copperheads W-14: Millport; sporting-goods shipping container. | Reported suppressed rifle with Copperheads design; exact container unknown. / Published game stats: capacity 20; damage 5.8, accuracy 7.9, handling 5.2, range 6.3 (game ratings).
+- 3760 Midlife Crisis VF5: Kelly County airstrip; smuggling operation. | Search the weapon case in the rear of a passenger van with two rear doors. / Capacity: 40; damage 4.2, accuracy 5.3, handling 6, range 4.5 (game ratings).
+- 3748 Shack Attack W-14: Richardson Hunting Supplies, Big Pine. | Store variant; price unknown. Map: weapon retailer. / Published game stats: capacity 30; damage 5.8, accuracy 7.2, handling 5.5, range 6.8 (game ratings). / Reported variant appearance: tropical colors.
+- 3753 DWNPLY's K17: DWNPLY encounter. | Reported white-and-gold pistol; acquisition trigger unknown. A guide points to Headliners as a possible acquisition encounter; the exact variant and pickup remain unknown. / Game stats: capacity 20; damage 4, accuracy 4.5, handling 8.2, range 4.1 (game ratings).
+- 3754 Dumpster K17 MCD: Dumpster-dwelling NPC; location unknown. | Reported gift; encounter requirements unknown. Reported: the reported NPC gift; other guides still list the location as unknown. / Game stats: capacity 40; damage 4, accuracy 3.7, handling 7.1, range 4.5 (game ratings).
+- 5269 Novak Laurent Haute Grandeur (Lacquered Blue): Northeast Millport port, off US-28. | Climb the container stack and search the rear of the closed upper container. Platinum and lacquered blue finish.
+
+
+## Garage and northern flamingo reconciliation — December 4, 2026
+- Baseline: Weapon Acquisition Refinement full archive. IDs 5598–5603 absent from all TSV first fields and existing progress ranges. Garage count 21; flamingo rows 123 (including unresolved leads); Endings rows 14.
+- Five named pickups (routes 104, 114–117) have no matching named entries in the baseline. Unnamed legacy search leads may overlap; the total is not a unique-pickup count. Saint Attaway’s two figures share a cave-entry map.
+- PowerPyx describes McClane access in Chapter 2; GTABase lists post-story access. Both retained with the earlier access marked Unconfirmed.
+- Garage coordinates are community map values, not in-game navigation input.
+
+### Previous runtime descriptions
+- garages.tsv / 80: Mitchell Auto Center | Historic Route 628, Kelly County. | Buy price $5,000 regular / $4,000 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 81: Persistence Road Garage | Persistence Rd, Belville, Leonard County. | Buy price $9,500 regular / $7,600 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 82: 7th Avenue Garage | Salton, Vice City. | Buy price $15,000 regular / $12,000 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 83: Store n' Bolt | Ambrosia, Kelly County. | Buy price $21,000 regular / $16,800 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 84: Wyatt Motors | Allied Crystal, Ambrosia. | Buy price $27,000 regular / $21,600 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 85: Vela Rota Drive Garage | Capri, Mariana County. | Buy price $30,000 regular / $24,000 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 86: Bonita Court Garage | Washington Island, Vice Beach. | Buy price $42,500 regular / $34,000 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 87: Atlantic Court Garage | Ocean Beach, Vice Beach. | Buy price $50,000 regular / $40,000 discounted; 1 parking slot; Available after Daily Driver (Chapter 2) through Vice City Real Estate.
+- garages.tsv / 88: Port Gellhorn Station Garage | Port Gellhorn, Kelly County. | Free story garage. 1 parking slot. Moses gives it after Daily Driver (Chapter 2).
+- garages.tsv / 89: Thompson Court Garage | Ocean Beach, Vice Beach. | Free story garage. 2 parking slots. Unlocks after Company Cars (Chapter 4).
+- garages.tsv / 90: NE 15th Street Garage | Stockyard, Vice City. | Free story garage. 2 parking slots. Unlocks after Operation Savage Glory (Chapter 5).
+- garages.tsv / 91: Pegassi Residences Garage | Tequesta Retreat, Vice City. | Free story garage. 3 parking slots. Unlocks after Operation Savage Glory (Chapter 5).
+- garages.tsv / 92: Shore Court Garage | Shore Dr, Ocean Beach. | Vintage Vice City Pack pre-order bonus. Available in Chapter 3. 1 parking slot, '55 Vapid Stanier and a weapon locker.
+- garages.tsv / 93: Paradise Garage | Paradise RV Park, Watson Bay. | Ultimate Edition. Chapter 2 Wyman exploration task. 1 parking slot, '67 Vapid Dominator Buggy and a weapon locker. Source marks Paradise Garage.
+- garages.tsv / 94: GTA+ Crosstown Garage | Caledonia Boulevard Garage, Crosstown, Vice City; beside Shunters body shop. Reported map location X -664 Y 1386. | Available to GTA+ members from Chapter 3. One slot, weapon locker, fencing access and '90 Annis Venturas BLVD Elegy. Claim through the membership menu. The named garage map is reported by GTA-6-Map; Dutch Courage is a nearby landmark, not the garage itself. Follow the garage icon in-game; the named map reports the garage about 170 m north of Dutch Courage.
+- garages.tsv / 5217: Del Rio Boulevard Garage | La Perle, Vice City. White garage behind Auntie's Place, east of Twa Ponya Tattoo and behind Aline's Thrift Store. | Free hidden garage; 1 parking slot. Chapter 3 missable. Unlock Vanessa’s laptop in Boobie Ike’s apartment (Muffins, Queen, 15), read the WhatUp message and enter 92665 at the pink-bow garage. Claim Vanessa’s Pink Pfister Growler before leaving the chapter.
+- garages.tsv / 5592: Southside Storage | Southern Salton, Vice City; east of airport, near Slator Towing. | Free 1-slot garage. Photograph all five 1010 murals; follow the reward clue and enter 1010 to claim the Cheetah and garage.
+- garages.tsv / 5593: Domestic Timbers | Balsero, Vice City. | Free 1-slot garage. Finish Randy’s vehicle questline, including Dale Mamba, Mansion Thrax and Delivery Day; follow the reward message to collect the Tempesta.
+- garages.tsv / 5594: McClane Garage | East Hamlet, near Big Shots; McClane Ventilation Specialists. | Return as Jason after the finale. Follow the narrow warehouse alley to the shutter and reclaim his ’70 Ganado; check the back office for Brian’s 1922 pistol. Ownership unlocks with the vehicle; parking capacity Unconfirmed.
+- garages.tsv / 5595: Scuttlebutt Drive Garage | Key Lento, Mariana County; behind the kayak business on Sunbelt. | Finish Cal’s fishing challenges as Jason. Catch a cobia over 21 lb 1 oz and send Cal a photo; talk to Joey at Coastal Auto Care for the Blazin’ Phoenix. Cal’s message gives the separate garage location. Capacity Unconfirmed.
+- standouts_sedans.tsv / 2316: Dinka Ahol Blista | Reward after completing Ahol Geographies of Trash street-art discoveries. | Reported unique glue-themed Blista. Complete the artwork series before looking for the reward; not a free roam spawn.; Map: Scan all 112 Ahol pieces for the reported reward. Source 2 is a partial street-art map, not a Blista pickup pin; the reward handoff location is unknown.; Standout set: Fine Art.; Speed rating: 5.6/10.; Menu ratings: acceleration 6/10; asphalt handling 3.9/10.; Comparison score: asphalt 516/1000, off-road 310/1000; 2 seats.; Menu ratings: strength 3/10.; Story/activity reward; check vehicle retention.; Off-road handling: 4.2/10.; Road composite: 5.2/10.
+- special_weapons.tsv / 3751: Brian's 1922 | East Hamlet; McClane Garage beside Big Shots. | After finishing the story, reclaim Jason's original Ganado at McClane Garage. Go through the blue double doors at the back and check the office desk. Access for every ending Unconfirmed.; Game stats: capacity 8; damage 5.5, accuracy 5.1, handling 8.1, range 4.6 (game ratings).; County: Vice-Dale.; Appearance: worn finish.
+- flamingos_inland.tsv / 5162: Belville - Front Yard | Belville, north of Empowered Electronics. | Front lawn of the large accessible house.; Route: #97.
+- flamingos_inland.tsv / 5164: Richard Barebone Park - Figure 2 | Richard Barebone State Park, east shore. | Inside the wreck.; Route: #106.
+- flamingos_inland.tsv / 5300: Oceanarium - Railing | Catalan Key, Oceanarium. | First figure beside the green cart on the north side of the pond.; Route: #48.
+- flamingos_inland.tsv / 5301: Oceanarium - Rear of Box | Catalan Key, Oceanarium. | Second figure beside the same green cart.; Route: #49.
+- flamingos_north.tsv / 5166: Moreau - River Rock | Moreau, northeast of 247 West Kalaga. | Rock in the junk area north of the river.; Route: #111.
+
+## December 5 — Collection map reconciliation
+
+- GTA6GPS's December 4–5 changelog lists 414 additions across nine categories: 199 cards, 57 flamingos, 55 style unlocks, 40 meteorites, 31 underwater discoveries, 24 yellow loot boxes, five Randy locations, two Kenton markers and one missing tourist. The category totals are not unique game checklist IDs. https://gta6gps.com/map/whats-new
+- 64 new per-record map URLs and 14 additional direction notes were applied across 64 existing progress IDs; 46 checked marker/record matches already had the same numeric pin. No new IDs were allocated.
+- Underwater: 26 discovery map references and five related Kenton wreck references were added. Unresolved wreck aliases and conflicting locations remain separate research candidates; do not assign them by elimination.
+- No Flusher: all 15 map URLs were retrieved, but only Banana Hole, High Tide Hotel and Hotel Sapphire could be matched to existing street-name IDs with sufficient confidence; all three were already present. Twelve aliases remain unresolved.
+- Flamingos: 123 existing records remain, including overlapping search leads. The complete route describes 125 targets while the GPS directory has 126 pins. Three coordinate/landmark matches were added; do not infer two missing identities simply from row count.
+- Cards: the retrieved category page exposed 326 locations although the newer map shell lists 525. Two new links were added from exact identity matches. The full 199 new-marker batch was not available as an enumerated export.
+- Meteorite, random loot box, AHOL, wildlife, standout vehicle, Randy and missing-tourist reconciliation remains incomplete; no speculative new entries were introduced.
+- Magazine tattoo records are checked individually (22 entries); the game’s 17 physical magazine credits are a separate metric. Shared-design IDs and save format are unchanged.
+- Container network access could not retrieve the raw map database, so URLs were resolved individually through public category pages. Static validation only; no firmware or device test was performed.
+
+
+## December 6 — Catalog wording and location checks
+
+- The map update dated December 6 lists 306 new markers: 117 vehicles, 82 AHOL, 55 random events, 27 weapons, 13 safes and 12 Easter eggs. The street-art directory retrieved during this check still exposed only 28 of 110 map markers. https://gta6gps.com/map/whats-new
+- Checked the 125-flamingo route and the current meteorite and legendary-animal directories against existing entries. Previously stored pins were not counted again. Unresolved aliases retain their existing progress IDs.
+- Standardized uncertainty labels and removed selected publisher names from player-facing TSV text. Unconfirmed locations remain explicitly distinguished from confirmed identities.
+
+- Nine individual vehicle pins matched existing named variants. Yago’s Elegy and the Blazin’ Phoenix were withheld because map regions conflict with the current mission descriptions. No additional progress IDs were allocated.
+
+
+## December 6 — Editorial maintenance
+
+- Corrected incomplete sentences, inconsistent labels, source attribution in gameplay directions, duplicate instructions and selected confidence statements.
+- Preserved record keys, progress IDs, input sequences, existing links and application code. Uncertain details remain explicitly labeled; this was an editorial review rather than gameplay testing.
+
+### Archived technical notes
+
+- `assets/collections/flamingos.tsv` (row 20, field 4): Shared individual map marker with Flamingos - Capri Dock Pins.
+- `assets/collections/flamingos.tsv` (row 20, field 4): GPS 918147 is the waterside half of ID 2537; the other marker 918146 is ID 3915. The map labels this dock northern Belpoint.
+- `assets/collections/flamingos.tsv` (row 27, field 4): Shared individual map marker with Flamingo - Watson Bay Table.
+- `assets/collections/flamingos_north.tsv` (row 9, field 4): Shared individual map marker with Flamingo - Gellhorn House.
+- `assets/collections/location_leads.tsv` (row 3, field 4): Shared individual map marker with Watson Bay - Table Inside Building.
+- `assets/collections/location_leads.tsv` (row 5, field 4): Shared individual map marker with Port Gellhorn Highway House.
+- `assets/collections/location_leads.tsv` (row 6, field 4): Shared individual map marker with Capri Under Dock.
+- `assets/collections/stickup_leads.tsv` (row 96, field 4): Save-file research: possible robbery key 0xcbcf59dd; source classifies Dutch Courage as convenience and explicitly flags it inferred, contrary to the liquor-store directory. Verify before relying on this match.
+
+## December 6 — Collection notes
+
+- The map update lists 306 additional markers: 117 vehicles, 82 AHOL pieces, 55 random events, 27 weapon variants, 13 safes and 12 Easter eggs. Individual identities require reconciliation; marker totals are not checklist totals.
+- The optional Ferris wheel victim is Unconfirmed; it does not receive a separate progress ID.
+- AHOL Fridge 207 and Buckets 437 remain unresolved because the source location or object label differs.
+- Kenton has seven sets; the eighth map marker is not a verified additional set.
+
+Sources: https://gta6gps.com/map/whats-new, https://gta6gps.com/map/game/street-art, https://gta6gps.com/map/game/missing-tourists, https://gta6gps.com/map/game/no-flusher-tags, https://www.powerpyx.com/gta-6-all-kenton-sets-locations-search-the-dive-sites
+
+### December 11 weapon and watch map crosswalk
+
+- [Weapon location directory](https://gta6gps.com/map/game/weapon-variants): 138 map markers include shared pickups, duplicate store locations, unnamed leads and regular pickups. The marker count is not the 130-slot in-game Variants count. [Alternate directory](https://www.gtabase.com/gta-6/map/?feature=unique-weapon) lists 125 locations; it is not a complete identity roster.
+- [Style map](https://gta6gps.com/map/game/style-unlocks): 90 mixed style markers; [watch directory](https://www.wikigtavi.com/map/luxury-watches) has 39 locations including alternatives. Neither establishes additional watch slots.
+- Existing weapon and watch IDs remain unchanged. Approximate mission pins and alternate identity leads are labeled accordingly.
+
+## Numbered flamingo route crosswalk
+
+Primary entries use the county-ordered [route guide](https://gtaplaybook.com/gta6/answers/cocaine-flamingos/). Older comparison entries retain their progress IDs; the numbered entry is the navigation target, not proof that an older checkmark matches it. Route #2 keeps ID 5036 in the flamingo collection.
+
+| Route | Progress ID | Entry |
+| --- | ---: | --- |
+| 1 | 1550 | Riquezas Keys SW Island |
+| 2 | 5036 | Permit Keys - Beach Party Shack |
+| 3 | 3649 | Mile Zero - Island Shed |
+| 4 | 3602 | Mile Zero - Rocky Shore |
+| 5 | 1548 | Abismo Key Southeast Coast |
+| 6 | 1543 | Key Lento - Eccentric House |
+| 7 | 1565 | Key Lento Beach |
+| 8 | 3788 | Key Lento - Birdbath |
+| 9 | 3648 | Key Lento - Surfside Drive |
+| 10 | 2412 | Key Lento - Rusty Anchor Roadside |
+| 11 | 5161 | Corsair Key - Live Birds |
+| 12 | 1551 | Grassrivers - Cottonmouth Burnt Buildings |
+| 13 | 3742 | Gullet Marsh - Fallen Figure |
+| 14 | 3741 | Gullet Marsh - Wooden Crate |
+| 15 | 1542 | Watson Bay Motel |
+| 16 | 3738 | Watson Bay - Construction Pit |
+| 17 | 5663 | Watson Bay - Candy Shore Deck |
+| 18 | 3796 | Watson Bay - Flower Bed Lead |
+| 19 | 1547 | Watson Bay - North House East Corner |
+| 20 | 5679 | Watson Bay - White House Deck |
+| 21 | 2413 | Watson Bay - Roadside Cave |
+| 22 | 1544 | Capri Halloween House |
+| 23 | 1546 | Capri La Costa |
+| 24 | 1545 | Capri Volcano Coffee |
+| 25 | 5664 | Capri - Grant Ashley Gallery |
+| 26 | 5665 | Capri - Inlet Bridge |
+| 27 | 2526 | Capri - Painted House |
+| 28 | 1536 | Belpoint Southeast Docks |
+| 29 | 1537 | Belpoint Big White House |
+| 30 | 1538 | Belpoint Small White House |
+| 31 | 3645 | Belpoint Lighthouse |
+| 32 | 1562 | Belpoint - Capsized Boat |
+| 33 | 1540 | Belpoint Beach Campfire |
+| 34 | 1539 | Belpoint Beach Container |
+| 35 | 1541 | Belpoint Yellow Container |
+| 36 | 3915 | Belpoint - North Stilt Dock |
+| 37 | 1564 | Belpoint - North Dock Red Crate |
+| 38 | 5666 | Power Station - Swamp Strip |
+| 39 | 5680 | Hamlet - Police Station Green House |
+| 40 | 5681 | Hamlet - L-Shaped Houses |
+| 41 | 3663 | Hamlet - BMX Junkyard |
+| 42 | 5607 | Bluegrass - Nursery Container |
+| 43 | 5608 | Peacock Bay - Church Pond |
+| 44 | 5609 | Southside - Joyeria House |
+| 45 | 5610 | Southside - Reggie’s Corner Lot |
+| 46 | 5611 | Southside - Community Center House |
+| 47 | 5612 | Peacock Bay - Colossus House |
+| 48 | 5300 | Oceanarium - Railing |
+| 49 | 5301 | Oceanarium - Green Cart 2 |
+| 50 | 5613 | Gloriana Key - Treatment Plant Bay |
+| 51 | 5614 | Tequesta - Rock Water Feature |
+| 52 | 5615 | Salton - Yellow House |
+| 53 | 2415 | Salton - Riverside Workshop |
+| 54 | 5682 | West Vice-Dale - Green Restrooms |
+| 55 | 5648 | West Vice-Dale - Construction Corner |
+| 56 | 5616 | Little Cuba - Beige House |
+| 57 | 5303 | Downtown - Orange Tents |
+| 58 | 5649 | Balsero - Electrical Box |
+| 59 | 5650 | Balsero - Stall Walkway |
+| 60 | 5651 | Balsero - Corridor Shelf |
+| 61 | 5310 | Zotico's Bar |
+| 62 | 5683 | Rockridge - Salon Belle Riverbank |
+| 63 | 3739 | Rockridge - Dorado Pawn Shop |
+| 64 | 5307 | Bayside - Chess Game |
+| 65 | 5720 | Crosstown - Tattoo Shop Lot |
+| 66 | 5667 | Crosstown - Vacant Corner Lot |
+| 67 | 5617 | La Perle - Aunt Zola Garden |
+| 68 | 1549 | La Perle C-Shaped Building |
+| 69 | 5668 | Balsero - Bridge Walkway |
+| 70 | 5669 | La Perle - Warehouse Yard |
+| 71 | 5308 | Vice Decor - Nola Roof |
+| 72 | 5684 | Ocean Beach - Narrow Apartments |
+| 73 | 5685 | Ocean Beach - Callus Balcony |
+| 74 | 5686 | Ocean Beach - Park House |
+| 75 | 5168 | Rialto - Vespucci Construction Shore |
+| 76 | 5687 | Washington Island - Building Bush |
+| 77 | 5688 | Buckskin - Wrecked Campsite |
+| 78 | 5689 | Buckskin - Fallen Tree |
+| 79 | 1563 | Port Gellhorn Dump |
+| 80 | 5690 | Port Gellhorn - Dirt Merchants Pink House |
+| 81 | 5691 | Port Gellhorn - Moses Green House |
+| 82 | 3666 | Port Gellhorn - Avery Inn Office |
+| 83 | 3780 | Port Gellhorn - Purple Trailer |
+| 84 | 5670 | Port Gellhorn - Empty Pool |
+| 85 | 5692 | Port Gellhorn - Railway Shack |
+| 86 | 3781 | Port Gellhorn - Drive-In Building |
+| 87 | 3668 | Port Gellhorn - North Rear Garden |
+| 88 | 2416 | Port Gellhorn - Rooftop |
+| 89 | 5693 | Port Gellhorn - Manifest Canyon Mudbank |
+| 90 | 5671 | Ambrosia - Railway Bridge Slab |
+| 91 | 5618 | Ambrosia - Blue Farmhouse |
+| 92 | 5169 | Ambrosia - Indoor Market |
+| 93 | 5619 | Ambrosia - Buddy Krever Neighbor |
+| 94 | 5620 | Ambrosia - Biff’s South Yard |
+| 95 | 5621 | Ambrosia - Green Townhouse |
+| 96 | 5622 | Belville - Bank South Backyard |
+| 97 | 5162 | Belville - Front Yard |
+| 98 | 5652 | Waning Sands - River Mud Patch |
+| 99 | 5653 | Waning Sands - Pool Pond Yard 1 |
+| 100 | 5654 | Waning Sands - Pool Pond Yard 2 |
+| 101 | 5655 | Waning Sands - Alpha Sports Houses |
+| 102 | 3670 | Waning Sands - Pink House Garage |
+| 103 | 5623 | Waning Sands - Pink House Garden |
+| 104 | 5599 | Lake Leonida - North Islet |
+| 105 | 5163 | Richard Barebone Park - Figure 1 |
+| 106 | 5164 | Richard Barebone Park - Figure 2 |
+| 107 | 5314 | Little Hardin - Southern Rock Hollow |
+| 108 | 5672 | Little Hardin - Northern Rock Crack |
+| 109 | 3782 | Mount Kalaga - Waterfall Cave |
+| 110 | 5165 | Grayson - House Front |
+| 111 | 5166 | Moreau - River Rock |
+| 112 | 3737 | Moreau - Railcar Fire Pit |
+| 113 | 5656 | Moreau - Ranger Station Shore |
+| 114 | 5600 | Saint Attaway - Cave Entrance |
+| 115 | 5601 | Saint Attaway - Inner Cave |
+| 116 | 5602 | Bonanza - Pier Rocks |
+| 117 | 5603 | Bonanza - Southwest Islet |
+| 118 | 1555 | Meerwunder Beach 1 |
+| 119 | 1556 | Meerwunder Beach 2 |
+| 120 | 1557 | Meerwunder Beach 3 |
+| 121 | 5715 | Meerwunder - Western Beach 1 |
+| 122 | 5694 | Meerwunder - Western Beach 2 |
+| 123 | 1554 | Featherstone - Ornament Beach |
+| 124 | 1553 | Featherstone - North Beach Bay |
+| 125 | 1552 | Featherstone - Northeast Shallows |
+
+The cave branch count remains unresolved; the 327-marker directory does not independently verify its pickups. The four regional leads are search checkmarks only. Dodo slot 7 and Karkinos slot 10 have documented identities; their exact Study/mission credit triggers still require gameplay verification.
+
+## GTA6GPS meteorite coordinate comparisons
+
+Map positions are comparison targets, not unique fragment identities. The distances are in map coordinate units. References for full items remain here instead of expanding their NFC selectors.
+
+| Entry | GTA6GPS | X | Y | Distance / relationship | Reference |
+|---:|---|---:|---:|---|---|
+| 5677 | [Pin 919466](https://gta6gps.com/?p=pin-919466) | -4264 | -6013 | 22.6 | NFC added |
+| 5673 | [Pin 919453](https://gta6gps.com/?p=pin-919453) | -5881 | 5552 | 16.1 | NFC added |
+| 2523 | [Pin 919457](https://gta6gps.com/?p=pin-919457) | -6799 | 5817 | 6.7 | documentation only (four existing URLs) |
+| 5329 | [Pin 919443](https://gta6gps.com/?p=pin-919443) | 244 | 5577 | 28.0 | NFC added |
+| 3743 | [Pin 919447](https://gta6gps.com/?p=pin-919447) | -9272 | 3922 | 3.0 | documentation only (four existing URLs) |
+| 5794 | [Pin 919458](https://gta6gps.com/?p=pin-919458) | -4020 | 5967 | 2.2 | documentation only (four existing URLs) |
+| 5323 | [Pin 920253](https://gta6gps.com/?p=pin-920253) | -1009 | -5730 | 11.7 | NFC added |
+| 5324 | [Pin 920258](https://gta6gps.com/?p=pin-920258) | -1120 | -5489 | 34.1 | NFC added |
+| 5760 | [Pin 920259](https://gta6gps.com/?p=pin-920259) | -1387 | -5669 | 39.6 | NFC added |
+| 5661 | [Pin 919465](https://gta6gps.com/?p=pin-919465) | -1568 | 7787 | 5.0 | NFC added |
+| 5794 | [Pin 920231](https://gta6gps.com/?p=pin-920231) | -1069 | 7880 | 4.1 | documentation only (four existing URLs) |
+| 2516 | [Pin 919456](https://gta6gps.com/?p=pin-919456) | -6388 | 696 | 5.1 | documentation only (four existing URLs) |
+| 5675 | [Pin 920263](https://gta6gps.com/?p=pin-920263) | -7586 | -574 | 33.5 | NFC added |
+| 2048 | [Pin 919459](https://gta6gps.com/?p=pin-919459) | -1505 | 2987 | not established | documentation only (identity not established) |
+| 2068 | [Pin 920260](https://gta6gps.com/?p=pin-920260) | -1038 | 8369 | 23.9 | documentation only (four existing URLs) |
+| 5797 | [Pin 919448](https://gta6gps.com/?p=pin-919448) | -7659 | -4713 | separate search position | NFC added |
+| 5798 | [Pin 920254](https://gta6gps.com/?p=pin-920254) | -6062 | -4911 | separate search position | NFC added |
+| 5799 | [Pin 920262](https://gta6gps.com/?p=pin-920262) | -4553 | -5713 | separate search position | NFC added |
+| 5800 | [Pin 919757](https://gta6gps.com/?p=pin-919757) | 462 | 4533 | separate search position | NFC added |
+| 5801 | [Pin 920266](https://gta6gps.com/?p=pin-920266) | -20 | 5997 | separate search position | NFC added |
+
+## Coastal and Belpoint search comparisons
+
+These map positions are grouped by search area, not counted as distinct pickups.
+
+| Entry | Coordinates | Individual map |
+|---:|---|---|
+| 5802 | -8047, 3781 | [Map](https://gta6.dexo.gg/place/gb-meteorite-217) |
+| 5802 | -7996, 3781 | [Map](https://gta6.dexo.gg/place/gb-meteorite-218) |
+| 5802 | -7922, 3783 | [Map](https://gta6.dexo.gg/place/gb-meteorite-219) |
+| 5803 | -8928, 2655 | [Map](https://gta6.dexo.gg/place/gb-meteorite-220) |
+| 5803 | -8823, 2711 | [Map](https://gta6.dexo.gg/place/gb-meteorite-221) |
+| 5803 | -8915, 2548 | [Map](https://gta6.dexo.gg/place/gb-meteorite-222) |
+| 5804 | -7594, -645 | [Map](https://gta6.dexo.gg/place/gb-meteorite-177) |
+| 5804 | -7545, -515 | [Map](https://gta6.dexo.gg/place/gb-meteorite-178) |
+
+The [office-area GTA6GPS marker](https://gta6gps.com/?p=pin-919455) at X 333, Y 4413 is approximately 13 map units from the existing Sands of Time desk coordinate (2073); the four stored links remain unchanged. The [reservoir GTA6GPS marker](https://gta6gps.com/?p=pin-919461) is approximately 7 map units from 5755 and is its primary map. Neither establishes an extra pickup.
+
+## Southern coastal and wildlife references
+
+- [Crude Islands and Kelly County meteorite directory](https://gta6.dexo.gg/collectibles/meteorite): 314 mapped positions; 300 visible in the directory. Entries 5805–5810 cover ten additional search positions; the count of distinct pickups is not established.
+- [Under-deck marker](https://gta6.dexo.gg/place/L6464) and [Draper shoreline marker](https://gta6.dexo.gg/place/gb-meteorite-153) supplement 5647 and 5636 as landmark comparisons.
+- [Animal log](https://vifieldguide.com/guides/animal-log/) and [legendary hunt guide](https://leonidawaypoint.com/guides/legendary-animals): study each living unique animal before hunting; wait for the clue and dry weather. The eight standard unique hunts are separate from the extra golf course alligator and secret hunts.
+
+## Flamingo and meteorite reconciliation
+
+The 125 primary flamingo entries remain in the destruction checklist. The 53 older comparisons have moved to Flamingo Search Leads, with saved IDs unchanged. Dispatch includes all 125 primary routes once; no legacy comparison is a destruction target. Older checkmarks are not reassigned.
+
+The [coordinate crosswalk](meteorite_reconciliation.tsv) records all 300 visible positions from the December 14 [meteorite directory](https://gta6.dexo.gg/collectibles/meteorite). Exact coordinate matches are references, not pickup verification. Nearby markers and matching map identifiers are comparisons. The remaining positions are grouped into 54 geographic search leads; the trash-labeled marker is excluded pending confirmation. Fourteen indexed positions are not visible in the listing. The Selkie Hole count remains uncertain.

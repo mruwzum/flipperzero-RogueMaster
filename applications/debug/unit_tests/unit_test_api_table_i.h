@@ -3,14 +3,24 @@
 #include <nfc/protocols/iso15693_3/iso15693_3_poller_i.h>
 #include <nfc/protocols/mf_plus/mf_plus_crypto.h>
 #include <nfc/protocols/texkom/texkom_i.h>
+#include <nfc/protocols/mf_classic/mf_classic_nonce_i.h>
 #include <FreeRTOS.h>
 #include <FreeRTOS-Kernel/include/queue.h>
 #include <task.h>
 
+#include <ibutton/ibutton_key_i.h>
+#include <ibutton/ibutton_protocols.h>
+#include <ibutton/ibutton_write_targets_i.h>
+#include <ibutton/protocols/blanks/rw057cm.h>
+#include <ibutton/protocols/blanks/rw1990.h>
+#include <ibutton/protocols/blanks/tm01x.h>
+#include <ibutton/protocols/misc/protocol_group_misc_defs.h>
 #include <lfrfid/tools/hitags.h>
+#include <subghz/blocks/generic_i.h>
 #include <rpc/rpc_i.h>
 #include <storage/storage_open_timeout.h>
 #include <flipper.pb.h>
+#include <toolbox/cli/shell/cli_shell_line.h>
 
 static constexpr auto unit_tests_api_table = sort(create_array_t<sym_entry>(
     API_METHOD(resource_manifest_reader_alloc, ResourceManifestReader*, (Storage*)),
@@ -22,12 +32,36 @@ static constexpr auto unit_tests_api_table = sort(create_array_t<sym_entry>(
     API_METHOD(iso15693_3_poller_get_data, const Iso15693_3Data*, (Iso15693_3Poller*)),
     API_METHOD(mf_plus_crypto_cmac, void, (const uint8_t*, const uint8_t*, size_t, uint8_t*)),
     API_METHOD(mf_plus_crypto_cmac8, void, (const uint8_t*, const uint8_t*, size_t, uint8_t*)),
+    API_METHOD(mf_classic_nonce_static_enc_seed, uint16_t, (uint32_t, uint8_t)),
+    API_METHOD(mf_classic_nonce_static_enc, uint32_t, (uint16_t, uint64_t)),
     API_METHOD(mf_plus_crypto_build_read_iv, void, (const uint8_t*, uint16_t, uint16_t, uint8_t*)),
     API_METHOD(mf_plus_crypto_build_write_iv, void, (const uint8_t*, uint16_t, uint16_t, uint8_t*)),
     API_METHOD(texkom_decode_intervals, bool, (TexkomData*, const uint8_t*, size_t)),
     API_METHOD(texkom_update_crc, void, (TexkomData*)),
     API_METHOD(texkom_make_blank, bool, (TexkomData*, TexkomType)),
     API_METHOD(hitags_selftest, const char*, ()),
+    API_METHOD(ibutton_key_get_protocol_data, iButtonProtocolData*, (const iButtonKey*)),
+    API_METHOD(ibutton_key_get_protocol_data_size, size_t, (const iButtonKey*)),
+    API_METHOD(ibutton_write_targets_default, iButtonWriteTargetMask, ()),
+    API_METHOD(ibutton_write_target_by_order, iButtonWriteTarget, (size_t)),
+    API_METHOD(ibutton_write_targets_for_key_type, iButtonWriteTargetMask, (iButtonBlankKeyType)),
+    API_METHOD(
+        ibutton_protocols_write_id_targets,
+        bool,
+        (iButtonProtocols*, iButtonKey*, const iButtonWriteTargetContext*)),
+    API_METHOD(tm01x_make_image, void, (uint8_t*, iButtonBlankKeyType, const uint8_t*)),
+    API_METHOD(rw057cm_make_rom, void, (uint8_t*, iButtonBlankKeyType, const uint8_t*)),
+    API_METHOD(
+        rw1990_write_v1,
+        iButtonBlankWriteResult,
+        (OneWireHost*, iButtonBlankKeyType, const uint8_t*, const iButtonWriteTargetContext*)),
+    API_VARIABLE(ibutton_protocols_misc_dict, const ProtocolBase* const*),
+    API_METHOD(subghz_block_generic_update_hex_u64, bool, (FlipperFormat*, const char*, uint64_t)),
+    API_METHOD(
+        subghz_block_generic_insert_or_update_hex_u64,
+        bool,
+        (FlipperFormat*, const char*, uint64_t)),
+    API_METHOD(subghz_block_generic_read_hex_u64, bool, (FlipperFormat*, const char*, uint64_t*)),
     API_METHOD(rpc_system_storage_get_error, PB_CommandStatus, (FS_Error)),
     API_METHOD(
         storage_file_open_timeout,
@@ -52,24 +86,9 @@ static constexpr auto unit_tests_api_table = sort(create_array_t<sym_entry>(
         xQueueGenericSend,
         BaseType_t,
         (QueueHandle_t, const void* const, TickType_t, const BaseType_t)),
-// These functions belong to the JS Runner FAP, not the resident test firmware.
-#ifndef JS_RUNNER_FAP
-    API_METHOD(
-        js_thread_run,
-        JsThread*,
-        (const char* script_path, JsThreadCallback callback, void* context)),
-    API_METHOD(js_thread_stop, void, (JsThread * worker)),
-    API_METHOD(js_value_buffer_size, size_t, (const JsValueParseDeclaration declaration)),
-    API_METHOD(
-        js_value_parse,
-        JsValueParseStatus,
-        (struct mjs * mjs,
-         const JsValueParseDeclaration declaration,
-         JsValueParseFlag flags,
-         mjs_val_t* buffer,
-         size_t buf_size,
-         mjs_val_t* source,
-         size_t n_c_vals,
-         ...)),
-#endif
+    API_METHOD(cli_shell_line_alloc, CliShellLine*, (CliShell*)),
+    API_METHOD(cli_shell_line_free, void, (CliShellLine*)),
+    API_METHOD(cli_shell_line_get_editing, FuriString*, (CliShellLine*)),
+    API_METHOD(cli_shell_line_get_line_position, size_t, (CliShellLine*)),
+    API_VARIABLE(cli_shell_line_key_combo_set, CliShellKeyComboSet),
     API_VARIABLE(PB_Main_msg, PB_Main_msg_t)));

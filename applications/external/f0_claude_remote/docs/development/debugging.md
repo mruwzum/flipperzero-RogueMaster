@@ -40,8 +40,8 @@ In a clone [CLion](clion.md) has opened:
 4. Run the `Launch` configuration.
    CLion stops in disassembly at `flipper_application_alloc_thread`:
    the app is loaded and its symbols are in.
-5. Press Resume. CLion stops on the breakpoint.
-6. Press Stop when done.
+5. Click Resume. CLion stops on the breakpoint.
+6. Click Stop when done.
    The red `exit code 137 (interrupted by signal 9:SIGKILL)` is CLion ending GDB after it detached,
    and it is harmless.
 
@@ -52,10 +52,15 @@ From `.mise/tasks/`:
 - `debug` opens GDB on the device in the terminal.
 
 ```shell
-mise run debug    # GDB on the device; leave it with `quit`
-mise run launch   # in another terminal
+mise run debug
 ```
 
-Leave with `quit` rather than killing the process:
+Then launch the app from another terminal:
+
+```shell
+mise run launch
+```
+
+Leave GDB with `quit` rather than killing the process:
 this session sets the firmware's debug flag and clears it on the way out,
 and with the flag left set the next app to start faults the device.

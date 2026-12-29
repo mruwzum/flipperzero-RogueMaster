@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.6.0
+
+- New combo lock: unlock with a pattern of taps and holds on the arrows and OK, 8 to 12 moves. Each move clicks a rising note and buzzes, and the vault opens with a chime, a green flash and a lifting shackle.
+- The sound never reveals which button you pressed, and tap or hold is something you feel, not hear.
+- Wrong guesses trigger a growing cool-off, which survives restarting the app.
+- Press Back on the main menu to lock the vault. It also locks itself after 3 minutes idle.
+- Existing PIN vaults still open with the PIN. Switch to a combo from the main menu any time.
+
+## v0.5.0
+
+- Stronger vault encryption. The vault key now depends on your PIN and on a secret that never leaves your Flipper, so a copied SD card cannot be cracked on another computer.
+- PINs now need 6 or more characters. Existing vaults still open; if your PIN is shorter, PassVault asks for a new one right after you unlock.
+- Added HiveKey: plug the Flipper into a locked Linux computer to unlock it, unplug to lock it.
+- Added an optional Linux companion that sets up the lock screen side.
+
+## v0.4.7
+
+- Fixed password typing doing nothing on some Linux computers and through USB hubs. PassVault now waits for the computer to accept the keyboard before typing.
+- Shows an error when the computer never accepts the keyboard or drops keys, instead of failing silently.
+
 ## v0.4.6
 
 - Removed the 20-entry password vault cap. Saved accounts now grow with available Flipper memory and SD space.

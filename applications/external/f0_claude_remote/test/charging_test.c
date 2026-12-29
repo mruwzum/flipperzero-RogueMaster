@@ -19,5 +19,6 @@ int main(void) {
     test_run(test_charger_below_full_charges);
     test_run(test_full_charge_ends_it);
     test_run(test_no_charger_or_done_ends_it);
+
     return 0;
 }

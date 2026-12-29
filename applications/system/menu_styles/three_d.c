@@ -6,8 +6,8 @@
  * https://github.com/upiir/arduino_3d_menu_oled
  */
 #include "menu_style_helpers.h"
+#include "menu_style_redraw.h"
 
-#include <gui/gui.h>
 #include <gui/icon_animation_i.h>
 #include <gui/icon_i.h>
 
@@ -50,29 +50,9 @@ static struct {
     bool flipped;
     uint32_t anim_start;
     uint32_t last_draw;
-    FuriTimer* timer;
-    Gui* gui;
-    ViewPort* poke;
     size_t position;
     int32_t dir;
 } ring;
-
-/** ELF finalizer: drain the timer daemon before releasing callbacks and the image. */
-static void __attribute__((destructor)) menu_style_3d_cleanup(void) {
-    if(ring.timer) {
-        furi_timer_free(ring.timer);
-        ring.timer = NULL;
-    }
-    if(ring.poke) {
-        gui_remove_view_port(ring.gui, ring.poke);
-        view_port_free(ring.poke);
-        ring.poke = NULL;
-    }
-    if(ring.gui) {
-        furi_record_close(RECORD_GUI);
-        ring.gui = NULL;
-    }
-}
 
 static inline __attribute__((always_inline)) uint8_t* cell(int x, int y, uint8_t* mask) {
     if(ring.flipped) {
@@ -124,17 +104,6 @@ static inline __attribute__((always_inline)) void
     }
 }
 
-static void poke(void* context) {
-    UNUSED(context);
-    if(!ring.poke) {
-        ring.gui = furi_record_open(RECORD_GUI);
-        ring.poke = view_port_alloc();
-        view_port_enabled_set(ring.poke, false);
-        gui_add_view_port(ring.gui, ring.poke, GuiLayerDesktop);
-    }
-    gui_view_port_send_to_front(ring.gui, ring.poke);
-}
-
 static void draw(Canvas* canvas, MenuModel* model) {
     ring.fb = canvas_get_buffer(canvas);
     ring.flipped = canvas_get_orientation(canvas) == CanvasOrientationHorizontalFlip;
@@ -154,10 +123,7 @@ static void draw(Canvas* canvas, MenuModel* model) {
     int32_t phase = 0;
     if(elapsed < step) {
         phase = ring.dir * (int32_t)(SLOT_FRAMES * (step - elapsed) / step);
-        if(!ring.timer) {
-            ring.timer = furi_timer_alloc(poke, FuriTimerTypeOnce, NULL);
-        }
-        furi_timer_start(ring.timer, FRAME_TICKS);
+        menu_style_redraw_after(FRAME_TICKS);
     }
 
     int count = model->count;

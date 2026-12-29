@@ -361,7 +361,61 @@ bool subghz_protocol_prastel_create_data(
     uint16_t cnt,
     SubGhzRadioPreset* preset);
 
+/**
+ * Key generator for Add Manually.
+ * @param context Pointer to a SubGhzProtocolEncoderPPA instance
+ * @param flipper_format Pointer to a FlipperFormat instance
+ * @param serial Serial number, 22 bit
+ * @param btn Button code, 2 bit
+ * @param cnt Press counter, 12 bit
+ * @param preset Modulation to generate for, SubGhzRadioPreset
+ * @return true On success
+ */
+bool subghz_protocol_ppa_create_data(
+    void* context,
+    FlipperFormat* flipper_format,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt,
+    SubGhzRadioPreset* preset);
+
+/**
+ * Key generator for Add Manually.
+ * @param context Pointer to a SubGhzProtocolEncoderHCS362 instance
+ * @param flipper_format Pointer to a FlipperFormat instance
+ * @param serial Serial number, 28 bit
+ * @param btn Button code, 4 bit
+ * @param cnt Press counter, 16 bit
+ * @param installer_byte Brand/installer byte (0x00..0xFF)
+ * @param preset Modulation to generate for, SubGhzRadioPreset
+ * @return true On success
+ */
+bool subghz_protocol_hcs362_create_data(
+    void* context,
+    FlipperFormat* flipper_format,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt,
+    uint8_t installer_byte,
+    SubGhzRadioPreset* preset);
+
 typedef struct SubGhzProtocolDecoderBinRAW SubGhzProtocolDecoderBinRAW;
+
+/**
+ * Take the capture buffers now. Without this the first capture takes them, if they still
+ * fit by then.
+ * @param instance Pointer to a SubGhzProtocolDecoderBinRAW instance
+ * @return false if the heap has no room for them
+ */
+bool subghz_protocol_decoder_bin_raw_take_capture(SubGhzProtocolDecoderBinRAW* instance);
+
+/**
+ * Free the 8k capture buffer, the next capture takes it again if it fits. The 2k one for the
+ * decoded signal stays: opening a signal from the history needs it, with a heap that may be full.
+ * Stop the receiver first, its thread writes to the capture buffer.
+ * @param instance Pointer to a SubGhzProtocolDecoderBinRAW instance
+ */
+void subghz_protocol_decoder_bin_raw_free_capture(SubGhzProtocolDecoderBinRAW* instance);
 
 void subghz_protocol_decoder_bin_raw_data_input_rssi(
     SubGhzProtocolDecoderBinRAW* instance,
