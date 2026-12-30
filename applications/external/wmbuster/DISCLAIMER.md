@@ -25,8 +25,9 @@ its operation is lawful. You are solely responsible for determining whether
 that is the case for your specific situation. In particular:
 
 - **Reception of signals you are entitled to receive** — for example, your
-  own meter, where applicable national law gives you a statutory right of
-  access to your consumption data (e.g. EU Directive 2018/2002 Art. 9–11).
+  own meter. EU Directive 2018/2002 (Art. 9–11) gives you a right to your
+  consumption and billing information; it does not oblige anyone to give
+  you the meter's radio key.
 - **Authorised research** with documented permission from the meter
   operator or the meter's owner.
 - **Possession and study** of the software itself as protected expression

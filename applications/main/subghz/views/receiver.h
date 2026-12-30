@@ -37,6 +37,13 @@ void subghz_view_receiver_add_data_statusbar(
     bool show_sats,
     SubGhzRepeaterState repeater_enabled);
 
+/** Name an ignored protocol in the status bar for a second, from the next redraw on. Does nothing
+ * while locked
+ *
+ * @param      name  has to outlive the message, only the pointer is kept
+ */
+void subghz_view_receiver_show_ignored(SubGhzViewReceiver* subghz_receiver, const char* name);
+
 void subghz_view_receiver_set_radio_device_type(
     SubGhzViewReceiver* subghz_receiver,
     SubGhzRadioDeviceType device_type);
@@ -62,7 +69,11 @@ void subghz_view_receiver_enable_draw_callback(SubGhzViewReceiver* subghz_receiv
 
 void subghz_view_receiver_disable_draw_callback(SubGhzViewReceiver* subghz_receiver);
 
-void subghz_view_receiver_exit(void* context);
+/** Empty the menu and the status bar */
+void subghz_view_receiver_reset(SubGhzViewReceiver* subghz_receiver);
+
+/** Keep space for an off-screen capture beyond the initial menu allocation. */
+void subghz_view_receiver_reserve_menu(SubGhzViewReceiver* subghz_receiver, uint16_t idx);
 
 /** Allocation needed to append one menu row, including m-lib array growth. */
 size_t subghz_view_receiver_get_menu_growth(SubGhzViewReceiver* subghz_receiver);

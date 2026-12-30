@@ -50,6 +50,7 @@ typedef enum {
     SubGhzViewReceiverBarShowLock,
     SubGhzViewReceiverBarShowToUnlockPress,
     SubGhzViewReceiverBarShowUnlock,
+    SubGhzViewReceiverBarShowIgnored,
 } SubGhzViewReceiverBarShow;
 
 struct SubGhzViewReceiver {
@@ -76,6 +77,7 @@ typedef struct {
     uint16_t list_offset;
     uint16_t history_item;
     SubGhzViewReceiverBarShow bar_show;
+    const char* ignored_name;
     SubGhzViewReceiverMode mode;
     uint8_t u_rssi;
 
@@ -108,24 +110,38 @@ void subghz_receiver_rssi(SubGhzViewReceiver* instance, float rssi) {
         true);
 }
 
+static void subghz_view_receiver_set_bar(
+    SubGhzViewReceiver* subghz_receiver,
+    SubGhzViewReceiverBarShow bar) {
+    with_view_model(
+        subghz_receiver->view, SubGhzViewReceiverModel * model, { model->bar_show = bar; }, true);
+}
+
 void subghz_view_receiver_set_lock(SubGhzViewReceiver* subghz_receiver, bool lock) {
     furi_assert(subghz_receiver);
     subghz_receiver->lock_count = 0;
     if(lock == true) {
         subghz_receiver->lock = lock;
-        with_view_model(
-            subghz_receiver->view,
-            SubGhzViewReceiverModel * model,
-            { model->bar_show = SubGhzViewReceiverBarShowLock; },
-            true);
+        subghz_view_receiver_set_bar(subghz_receiver, SubGhzViewReceiverBarShowLock);
         furi_timer_start(subghz_receiver->timer, 1000);
     } else {
-        with_view_model(
-            subghz_receiver->view,
-            SubGhzViewReceiverModel * model,
-            { model->bar_show = SubGhzViewReceiverBarShowDefault; },
-            true);
+        subghz_view_receiver_set_bar(subghz_receiver, SubGhzViewReceiverBarShowDefault);
     }
+}
+
+void subghz_view_receiver_show_ignored(SubGhzViewReceiver* subghz_receiver, const char* name) {
+    furi_assert(subghz_receiver);
+    // The bar and its timer belong to the lock screen
+    if(subghz_receiver->lock) return;
+    with_view_model(
+        subghz_receiver->view,
+        SubGhzViewReceiverModel * model,
+        {
+            model->ignored_name = name;
+            model->bar_show = SubGhzViewReceiverBarShowIgnored;
+        },
+        false); // Read redraws on every tick
+    furi_timer_start(subghz_receiver->timer, 1000);
 }
 
 void subghz_view_receiver_set_callback(
@@ -431,7 +447,6 @@ void subghz_view_receiver_draw(Canvas* canvas, SubGhzViewReceiverModel* model) {
         }
     }
     furi_string_free(fit_buff);
-    furi_string_free(str_buff);
 
     canvas_set_color(canvas, ColorBlack);
 
@@ -480,56 +495,14 @@ void subghz_view_receiver_draw(Canvas* canvas, SubGhzViewReceiverModel* model) {
         canvas_draw_icon(canvas, 64, 55, &I_Lock_7x8);
         canvas_draw_str(canvas, 74, 62, "Locked");
         break;
-    case SubGhzViewReceiverBarShowToUnlockPress:
-        canvas_draw_str(canvas, 44, 62, furi_string_get_cstr(model->frequency_str));
-#ifdef SUBGHZ_EXT_PRESET_NAME
-        if(model->history_item == 0 && model->mode == SubGhzViewReceiverModeLive) {
-            canvas_draw_str(
-                canvas,
-                44 + canvas_string_width(canvas, furi_string_get_cstr(model->frequency_str)) + 1,
-                62,
-                "MHz");
-            const char* str = furi_string_get_cstr(model->preset_str);
-            const uint8_t vertical_offset = 7;
-            const uint8_t horizontal_offset = 3;
-            const uint8_t string_width = canvas_string_width(canvas, str);
-            canvas_draw_str(
-                canvas,
-                canvas_width(canvas) - (string_width + horizontal_offset),
-                vertical_offset,
-                str);
-        } else {
-            canvas_draw_str(canvas, 79, 62, furi_string_get_cstr(model->preset_str));
-        }
-#else
-        canvas_draw_str(canvas, 79, 62, furi_string_get_cstr(model->preset_str));
-#endif
-        if(!furi_string_empty(model->history_stat_str)) {
-            canvas_draw_str_aligned(
-                canvas,
-                114,
-                62,
-                AlignRight,
-                AlignBottom,
-                furi_string_get_cstr(model->history_stat_str));
-            if(model->show_sats) {
-                canvas_draw_icon(canvas, 118, 54, &I_Sats_6x9);
-            } else {
-                canvas_draw_icon(canvas, 116, 53, &I_sub1_10px);
-            }
-        }
-        canvas_set_font(canvas, FontSecondary);
-        elements_bold_rounded_frame(canvas, 14, 8, 99, 48);
-        elements_multiline_text(canvas, 65, 26, "To unlock\npress:");
-        canvas_draw_icon(canvas, 65, 42, &I_Pin_back_arrow_10x8);
-        canvas_draw_icon(canvas, 80, 42, &I_Pin_back_arrow_10x8);
-        canvas_draw_icon(canvas, 95, 42, &I_Pin_back_arrow_10x8);
-        canvas_draw_icon(canvas, 16, 13, &I_WarningDolphin_45x42);
-        canvas_draw_dot(canvas, 17, 61);
-        break;
     case SubGhzViewReceiverBarShowUnlock:
         canvas_draw_icon(canvas, 64, 55, &I_Unlock_7x8);
         canvas_draw_str(canvas, 74, 62, "Unlocked");
+        break;
+    case SubGhzViewReceiverBarShowIgnored:
+        furi_string_printf(str_buff, "Ignored %s", model->ignored_name);
+        subghz_view_receiver_fit_width(canvas, str_buff, 84);
+        canvas_draw_str(canvas, 43, 62, furi_string_get_cstr(str_buff));
         break;
     default: {
         const char* frequency_str = furi_string_get_cstr(model->frequency_str);
@@ -569,19 +542,25 @@ void subghz_view_receiver_draw(Canvas* canvas, SubGhzViewReceiverModel* model) {
                 canvas_draw_icon(canvas, 116, 53, &I_sub1_10px);
             }
         }
+        if(model->bar_show != SubGhzViewReceiverBarShowToUnlockPress) break;
+        canvas_set_font(canvas, FontSecondary);
+        elements_bold_rounded_frame(canvas, 14, 8, 99, 48);
+        elements_multiline_text(canvas, 65, 26, "To unlock\npress:");
+        canvas_draw_icon(canvas, 65, 42, &I_Pin_back_arrow_10x8);
+        canvas_draw_icon(canvas, 80, 42, &I_Pin_back_arrow_10x8);
+        canvas_draw_icon(canvas, 95, 42, &I_Pin_back_arrow_10x8);
+        canvas_draw_icon(canvas, 16, 13, &I_WarningDolphin_45x42);
+        canvas_draw_dot(canvas, 17, 61);
     } break;
     }
+    furi_string_free(str_buff);
 }
 
 static void subghz_view_receiver_timer_callback(void* context) {
     furi_assert(context);
     SubGhzViewReceiver* subghz_receiver = context;
-    with_view_model(
-        subghz_receiver->view,
-        SubGhzViewReceiverModel * model,
-        { model->bar_show = SubGhzViewReceiverBarShowDefault; },
-        true);
-    if(subghz_receiver->lock_count < UNLOCK_CNT) {
+    subghz_view_receiver_set_bar(subghz_receiver, SubGhzViewReceiverBarShowDefault);
+    if(subghz_receiver->lock) {
         subghz_receiver->callback(
             SubGhzCustomEventViewReceiverOffDisplay, subghz_receiver->context);
     }
@@ -593,11 +572,7 @@ bool subghz_view_receiver_input(InputEvent* event, void* context) {
     SubGhzViewReceiver* subghz_receiver = context;
 
     if(subghz_receiver->lock == true) {
-        with_view_model(
-            subghz_receiver->view,
-            SubGhzViewReceiverModel * model,
-            { model->bar_show = SubGhzViewReceiverBarShowToUnlockPress; },
-            true);
+        subghz_view_receiver_set_bar(subghz_receiver, SubGhzViewReceiverBarShowToUnlockPress);
         if(subghz_receiver->lock_count == 0) {
             furi_timer_start(subghz_receiver->timer, 1000);
         }
@@ -607,11 +582,7 @@ bool subghz_view_receiver_input(InputEvent* event, void* context) {
         if(subghz_receiver->lock_count >= UNLOCK_CNT) {
             subghz_receiver->callback(
                 SubGhzCustomEventViewReceiverUnlock, subghz_receiver->context);
-            with_view_model(
-                subghz_receiver->view,
-                SubGhzViewReceiverModel * model,
-                { model->bar_show = SubGhzViewReceiverBarShowUnlock; },
-                true);
+            subghz_view_receiver_set_bar(subghz_receiver, SubGhzViewReceiverBarShowUnlock);
             subghz_receiver->lock = false;
             furi_timer_start(subghz_receiver->timer, 650);
         }
@@ -620,7 +591,9 @@ bool subghz_view_receiver_input(InputEvent* event, void* context) {
     }
 
     bool consumed = false;
-    if(event->key == InputKeyBack && event->type == InputTypeShort) {
+    // The long one too, or the scene would be left without stopping RX or asking about the signals
+    if(event->key == InputKeyBack &&
+       (event->type == InputTypeShort || event->type == InputTypeLong)) {
         subghz_receiver->callback(SubGhzCustomEventViewReceiverBack, subghz_receiver->context);
         consumed = true;
     } else if(
@@ -652,15 +625,18 @@ bool subghz_view_receiver_input(InputEvent* event, void* context) {
     } else if(event->key == InputKeyLeft && event->type == InputTypeShort) {
         subghz_receiver->callback(SubGhzCustomEventViewReceiverConfig, subghz_receiver->context);
         consumed = true;
-    } else if(event->key == InputKeyRight && event->type == InputTypeLong) {
+    } else if(
+        (event->key == InputKeyRight || event->key == InputKeyLeft) &&
+        event->type == InputTypeLong) {
         with_view_model(
             subghz_receiver->view,
             SubGhzViewReceiverModel * model,
             {
                 if(model->history_item != 0) {
-                    // Callback
                     subghz_receiver->callback(
-                        SubGhzCustomEventViewReceiverDeleteItem, subghz_receiver->context);
+                        event->key == InputKeyRight ? SubGhzCustomEventViewReceiverDeleteItem :
+                                                      SubGhzCustomEventViewReceiverIgnore,
+                        subghz_receiver->context);
                 }
             },
             false);
@@ -708,9 +684,8 @@ void subghz_view_receiver_enter(void* context) {
     subghz_view_receiver_show_time_moment(context);
 }
 
-void subghz_view_receiver_exit(void* context) {
-    furi_assert(context);
-    SubGhzViewReceiver* subghz_receiver = context;
+void subghz_view_receiver_reset(SubGhzViewReceiver* subghz_receiver) {
+    furi_assert(subghz_receiver);
     with_view_model(
         subghz_receiver->view,
         SubGhzViewReceiverModel * model,
@@ -734,10 +709,23 @@ void subghz_view_receiver_exit(void* context) {
                 model->hopping_enabled = false;
                 model->bin_raw_enabled = false;
                 model->repeater_state = SubGhzRepeaterStateOff;
+                model->bar_show = SubGhzViewReceiverBarShowDefault;
         },
         false);
     furi_timer_stop(subghz_receiver->timer);
     furi_timer_stop(subghz_receiver->flip_time_timer);
+}
+
+// RX can go on without the view. The lock keeps new signals out of the freed memory until the
+// history reserves it for the menu
+static void subghz_view_receiver_exit(void* context) {
+    furi_assert(context);
+    SubGhzViewReceiver* subghz_receiver = context;
+    SubGhz* subghz = subghz_receiver->context;
+    furi_mutex_acquire(subghz->history_mutex, FuriWaitForever);
+    subghz_view_receiver_reset(subghz_receiver);
+    subghz_history_set_listed(subghz->history, false);
+    furi_mutex_release(subghz->history_mutex);
 }
 
 SubGhzViewReceiver* subghz_view_receiver_alloc(void) {
@@ -773,6 +761,9 @@ SubGhzViewReceiver* subghz_view_receiver_alloc(void) {
             model->hopping_enabled = false;
             model->bin_raw_enabled = false;
             SubGhzReceiverMenuItemArray_init(model->history->data);
+            // A nearly full Read may have no block left to grow the menu on return.
+            SubGhzReceiverMenuItemArray_reserve(
+                model->history->data, SUBGHZ_HISTORY_MENU_INITIAL_CAPACITY);
         },
         true);
     subghz_receiver->timer =
@@ -894,6 +885,20 @@ void subghz_view_receiver_set_idx_menu(SubGhzViewReceiver* subghz_receiver, uint
     subghz_view_receiver_update_offset(subghz_receiver);
 }
 
+void subghz_view_receiver_reserve_menu(SubGhzViewReceiver* subghz_receiver, uint16_t idx) {
+    with_view_model(
+        subghz_receiver->view,
+        SubGhzViewReceiverModel * model,
+        {
+            const size_t capacity = SubGhzReceiverMenuItemArray_capacity(model->history->data);
+            if(idx >= capacity) {
+                SubGhzReceiverMenuItemArray_reserve(
+                    model->history->data, M_INC_ALLOC_DEFAULT(capacity));
+            }
+        },
+        false);
+}
+
 size_t subghz_view_receiver_get_menu_growth(SubGhzViewReceiver* subghz_receiver) {
     furi_assert(subghz_receiver);
     size_t bytes = 0;
@@ -902,7 +907,9 @@ size_t subghz_view_receiver_get_menu_growth(SubGhzViewReceiver* subghz_receiver)
         SubGhzViewReceiverModel * model,
         {
             const size_t capacity = SubGhzReceiverMenuItemArray_capacity(model->history->data);
-            if(SubGhzReceiverMenuItemArray_size(model->history->data) >= capacity) {
+            // Off screen the array is empty, but it must still fit the entire RM history.
+            SubGhz* subghz = subghz_receiver->context;
+            if(subghz_history_get_item(subghz->history) >= capacity) {
                 bytes = M_INC_ALLOC_DEFAULT(capacity) * sizeof(SubGhzReceiverMenuItem);
             }
         },

@@ -23,34 +23,27 @@ void subghz_blink_stop(SubGhz* subghz) {
 }
 
 #ifndef SUBGHZ_ADD_MANUALLY
-static bool subghz_tx_make_room(SubGhz* subghz, FlipperFormat* flipper_format) {
-    if(!subghz->last_settings->delete_old_signals) return false;
+// Deleting old signals makes room for a send as well as for a reception: the list is what
+// is holding the heap, so the oldest record goes and the send tries again. Only records
+// older than the one being sent are dropped, so it is never the one that goes, and the
+// chosen index moves down with them so it still points at the same signal
+static bool subghz_tx_make_room(SubGhz* subghz) {
+    if(!subghz->last_settings->delete_old_signals || (subghz->idx_menu_chosen == 0)) return false;
 
-    FuriString* protocol = furi_string_alloc();
-    bool freed = false;
-    if(flipper_format_rewind(flipper_format) &&
-       flipper_format_read_string(flipper_format, "Protocol", protocol)) {
-        const size_t need = subghz_txrx_tx_block_need(furi_string_get_cstr(protocol));
-        // Every delete asks for the block again, so this stops as soon as one is held
-        while((subghz->idx_menu_chosen > 0) && (subghz_txrx_tx_block_size() < need)) {
-            subghz_history_delete_item(subghz->history, 0);
-            subghz_view_receiver_delete_item(subghz->subghz_receiver, 0);
-            subghz->idx_menu_chosen--;
-            freed = true;
-        }
-    }
-    furi_string_free(protocol);
-    return freed;
+    subghz_history_delete_item(subghz->history, 0);
+    subghz->idx_menu_chosen--;
+    return true;
 }
 #endif
 
 bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format) {
+#ifdef SUBGHZ_ADD_MANUALLY
     SubGhzTxRxStartTxState state = subghz_txrx_tx_start(subghz->txrx, flipper_format);
-#ifndef SUBGHZ_ADD_MANUALLY
-    if((state == SubGhzTxRxStartTxStateErrorMemory) &&
-       subghz_tx_make_room(subghz, flipper_format)) {
+#else
+    SubGhzTxRxStartTxState state;
+    do {
         state = subghz_txrx_tx_start(subghz->txrx, flipper_format);
-    }
+    } while((state == SubGhzTxRxStartTxStateErrorMemory) && subghz_tx_make_room(subghz));
 #endif
     switch(state) {
     case SubGhzTxRxStartTxStateErrorParserOthers:
@@ -516,7 +509,8 @@ void subghz_file_name_clear(SubGhz* subghz) {
 }
 
 bool subghz_path_is_file(FuriString* path) {
-    return furi_string_end_with(path, SUBGHZ_APP_FILENAME_EXTENSION);
+    // The file browser also lists .SUB
+    return furi_string_end_withi(path, SUBGHZ_APP_FILENAME_EXTENSION);
 }
 
 void subghz_lock(SubGhz* subghz) {

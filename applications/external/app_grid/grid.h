@@ -48,25 +48,11 @@ typedef enum {
     GridChanged
 } GridResult;
 
-/* Builds the layouts that are not released yet as well. 2.0 ships the first six. */
-#ifndef GRID_MORE_LAYOUTS
-#define GRID_MORE_LAYOUTS 0
-#endif
-
-/* Saved by number, so add new ones at the end. A saved one this build lacks reads as Icons. */
+/* These IDs also index the render and navigation table in themes.c. */
 typedef enum {
-    GridLayoutIcons, /* 5 x 2 large icons */
-    GridLayoutSmall, /* 9 x 4 small icons, folders run together */
-    GridLayoutList, /* names, one folder after the other */
-    GridLayoutCover, /* one big icon with its neighbours beside it */
-    GridLayoutShelf, /* a row for each folder, the current one enlarged */
-    GridLayoutFlow, /* the app in front faces you, its neighbours turn away */
-#if GRID_MORE_LAYOUTS
-    GridLayoutDock, /* one row, magnified around the highlight */
-    GridLayoutRing, /* a folder's apps around a ring, the front one large */
-    GridLayoutTiles, /* 3 x 2 icons, each with its name */
-    GridLayoutPages, /* a page of 4 x 2 icons for each folder */
-#endif
+#define GRID_LAYOUT(name, slug, nav, cols, rows, joined) GridLayout##name,
+#include "layouts.def"
+#undef GRID_LAYOUT
     GridLayoutCount,
 } GridLayout;
 

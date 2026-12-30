@@ -47,7 +47,8 @@ static void subghz_rpc_command_callback(const RpcAppSystemEvent* event, void* co
         view_dispatcher_send_custom_event(subghz->view_dispatcher, SubGhzCustomEventSceneExit);
     } else if(event->type == RpcAppEventTypeLoadFile) {
         furi_assert(event->data.type == RpcAppSystemEventDataTypeString);
-        furi_string_set(subghz->file_path, event->data.string);
+        // The scene may refuse the load, and file_path is where a send saves its new counter
+        furi_string_set(subghz->file_path_tmp, event->data.string);
         view_dispatcher_send_custom_event(subghz->view_dispatcher, SubGhzCustomEventSceneRpcLoad);
     } else if(event->type == RpcAppEventTypeButtonPress) {
         view_dispatcher_send_custom_event(
@@ -260,18 +261,16 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
 
     if(!alloc_for_tx_only) {
         subghz->remove_duplicates = subghz->last_settings->remove_duplicates;
-        subghz->ignore_filter = subghz->last_settings->ignore_filter;
+        subghz->ignore_list = subghz_ignore_list_alloc();
         subghz->filter = subghz->last_settings->filter;
         subghz->tx_power = subghz->last_settings->tx_power;
     } else {
         subghz->filter = SubGhzProtocolFlag_Decodable;
-        subghz->ignore_filter = 0x0;
         subghz->remove_duplicates = false;
         subghz->tx_power = 0;
     }
 
     subghz_txrx_receiver_set_filter(subghz->txrx, subghz->filter);
-    subghz_txrx_receiver_set_ignore_filter(subghz->txrx, subghz->ignore_filter);
     subghz_txrx_set_need_save_callback(subghz->txrx, subghz_save_to_file, subghz);
 
     if(!alloc_for_tx_only) {
@@ -394,6 +393,7 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
     subghz_threshold_rssi_free(subghz->threshold_rssi);
 
     if(!alloc_for_tx_only) {
+        subghz_ignore_list_free(subghz->ignore_list);
         subghz_history_free(subghz->history);
         furi_mutex_free(subghz->history_mutex);
     }

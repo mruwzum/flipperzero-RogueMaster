@@ -26,12 +26,15 @@
 #define BIN_RAW_BUF_MIN_DATA_COUNT 128
 #define BIN_RAW_MAX_MARKUP_COUNT   20
 
-// RM keeps its existing capture size. Allow for both buffers and allocator slack.
-#define BIN_RAW_BUF_MIN_FREE_BLOCK \
-    (BIN_RAW_BUF_RAW_SIZE * (sizeof(int32_t) + sizeof(uint8_t)) + 256U)
-// Match SUBGHZ_HISTORY_RESERVE_ITEM in the Sub-GHz app.
-#define BIN_RAW_BUF_HEAP_LEFT 6144U
-#define BIN_RAW_BUF_OVERHEAD  8U
+// The capture buffers are 10k together and a receiver allocates every decoder, so they are
+// taken only when needed - a session that never uses BinRAW does not pay for them. Both have
+// to come out of one verified block. Opening a signal takes only the 2k one, but wants the
+// same block: sending it takes 11k in one piece
+#define BIN_RAW_BUF_MIN_FREE_BLOCK 13312
+// What the receive history stops at for a decoded signal, SUBGHZ_HISTORY_RESERVE_ITEM. With
+// less left it takes no more of them, and a send can be refused
+#define BIN_RAW_BUF_HEAP_LEFT      6144
+#define BIN_RAW_BUF_OVERHEAD       8 // what the allocator puts in front of a block
 
 //#define BIN_RAW_DEBUG
 
@@ -99,6 +102,11 @@ struct SubGhzProtocolEncoderBinRAW {
     uint32_t te;
 };
 SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(SubGhzProtocolEncoderBinRAW);
+_Static_assert(
+    sizeof(SubGhzProtocolEncoderBinRAW) + BIN_RAW_UPLOAD_SIZE * sizeof(LevelDuration) +
+            BIN_RAW_BUF_DATA_SIZE + 4 * BIN_RAW_BUF_OVERHEAD <=
+        SUBGHZ_PROTOCOL_BIN_RAW_TX_BLOCK,
+    "Raise the TX_BLOCK, and the RAW sizes in subghz_history.h if the text gets longer");
 
 const SubGhzProtocolDecoder subghz_protocol_bin_raw_decoder = {
     .alloc = subghz_protocol_decoder_bin_raw_alloc,
@@ -158,7 +166,7 @@ void* subghz_protocol_encoder_bin_raw_alloc(SubGhzEnvironment* environment) {
     instance->encoder.repeat = 3;
     instance->encoder.size_upload = BIN_RAW_UPLOAD_SIZE;
     instance->encoder.upload = malloc(BIN_RAW_UPLOAD_SIZE * sizeof(LevelDuration));
-    instance->data = malloc(BIN_RAW_UPLOAD_SIZE * sizeof(uint8_t));
+    instance->data = malloc(BIN_RAW_BUF_DATA_SIZE * sizeof(uint8_t));
     memset(instance->data_markup, 0x00, BIN_RAW_MAX_MARKUP_COUNT * sizeof(BinRAW_Markup));
     instance->encoder.is_running = false;
     return instance;
@@ -396,23 +404,30 @@ void subghz_protocol_decoder_bin_raw_free_capture(SubGhzProtocolDecoderBinRAW* i
     instance->data_raw = NULL;
 }
 
-bool subghz_protocol_decoder_bin_raw_take_capture(SubGhzProtocolDecoderBinRAW* instance) {
-    furi_assert(instance);
-    if(instance->data_raw) return true;
-    const bool need_data = instance->data == NULL;
-    size_t need = BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t) + BIN_RAW_BUF_OVERHEAD;
+// Opening a signal needs only data, a capture needs both
+static bool
+    subghz_protocol_decoder_bin_raw_buffers(SubGhzProtocolDecoderBinRAW* instance, bool capture) {
+    const bool need_raw = capture && (instance->data_raw == NULL);
+    const bool need_data = (instance->data == NULL);
+    size_t need = 0;
+    if(need_raw) need += BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t) + BIN_RAW_BUF_OVERHEAD;
     if(need_data) need += BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t) + BIN_RAW_BUF_OVERHEAD;
+    if(need == 0) return true;
+    // A capture buffer that was freed has to fit back into the hole it left
     const size_t block = need_data ? BIN_RAW_BUF_MIN_FREE_BLOCK : need;
     if((memmgr_get_free_heap() < need + BIN_RAW_BUF_HEAP_LEFT) ||
        (memmgr_heap_get_max_free_block() < block)) {
         FURI_LOG_W(TAG, "Not enough free heap for the capture buffers");
         return false;
     }
-    instance->data_raw = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t));
-    if(need_data) {
-        instance->data = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
-    }
+    if(need_raw) instance->data_raw = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t));
+    if(need_data) instance->data = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
     return true;
+}
+
+bool subghz_protocol_decoder_bin_raw_take_capture(SubGhzProtocolDecoderBinRAW* instance) {
+    furi_assert(instance);
+    return subghz_protocol_decoder_bin_raw_buffers(instance, true);
 }
 
 void subghz_protocol_decoder_bin_raw_feed(void* context, bool level, uint32_t duration) {
@@ -431,9 +446,11 @@ void subghz_protocol_decoder_bin_raw_feed(void* context, bool level, uint32_t du
 /** 
  * Analysis of received data
  * @param instance Pointer to a SubGhzProtocolDecoderBinRAW* instance
+ * @param data_raw_ind Durations received, read once: the radio thread can reset the decoder
  */
-static bool
-    subghz_protocol_bin_raw_check_remote_controller(SubGhzProtocolDecoderBinRAW* instance) {
+static bool subghz_protocol_bin_raw_check_remote_controller(
+    SubGhzProtocolDecoderBinRAW* instance,
+    size_t data_raw_ind) {
     struct {
         float data;
         uint16_t count;
@@ -446,9 +463,9 @@ static bool
     uint16_t data_markup_ind = 0;
     memset(instance->data_markup, 0x00, BIN_RAW_MAX_MARKUP_COUNT * sizeof(BinRAW_Markup));
 
-    if(instance->data_raw_ind < 512) {
+    if(data_raw_ind < 512) {
         ind =
-            instance->data_raw_ind -
+            data_raw_ind -
             100; //there is usually garbage at the end of the record, we exclude it from the classification
     } else {
         ind = 512;
@@ -462,7 +479,7 @@ static bool
                 classes[k].count++;
                 break;
             } else if(
-                DURATION_DIFF((float)(abs(instance->data_raw[i])), (classes[k].data)) <
+                fabsf((float)(abs(instance->data_raw[i])) - classes[k].data) <
                 (classes[k].data / 4)) { //if the test value does not differ by more than 25%
                 classes[k].data += ((float)(abs(instance->data_raw[i])) - classes[k].data) *
                                    0.05f; //running average k=0.05
@@ -482,7 +499,7 @@ static bool
 
     bool te_ok = false;
     uint16_t gap_ind = 0;
-    uint16_t gap_delta = 0;
+    uint32_t gap_delta = 0;
     uint32_t gap = 0;
     int data_temp = 0;
     BinRAWType bin_raw_type = BinRAWTypeUnknown;
@@ -563,11 +580,13 @@ static bool
         } else {
             bin_raw_type = BinRAWTypeGap;
             //looking for the last occurrence of gap
-            ind = instance->data_raw_ind - 1;
+            ind = data_raw_ind - 1;
             while((ind > 0) &&
-                  (DURATION_DIFF(abs(instance->data_raw[ind]), (int32_t)gap) > gap_delta)) {
+                  (DURATION_DIFF((uint32_t)abs(instance->data_raw[ind]), gap) > gap_delta)) {
                 ind--;
             }
+            // Only the pulses before the last gap are used, and there are none
+            if(ind == 0) return false;
             gap_ind = ind;
         }
     }
@@ -599,7 +618,7 @@ static bool
                 }
             }
             //split into full bytes if gap is caught
-            if(DURATION_DIFF(abs(instance->data_raw[gap_ind]), (int32_t)gap) < gap_delta) {
+            if(DURATION_DIFF((uint32_t)abs(instance->data_raw[gap_ind]), gap) < gap_delta) {
                 instance->data_markup[data_markup_ind].byte_bias = ind >> 3;
                 instance->data_markup[data_markup_ind++].bit_count = bit_count;
                 bit_count = 0;
@@ -842,7 +861,7 @@ static bool
         // if bin_raw_type == BinRAWTypeGap
         bin_raw_debug_tag(TAG, "Sequence analysis without gap\r\n");
         ind = 0;
-        for(size_t i = 0; i < instance->data_raw_ind; i++) {
+        for(size_t i = 0; i < data_raw_ind; i++) {
             int data_temp = (int)(roundf((float)(instance->data_raw[i]) / instance->te));
             if(data_temp == 0) break; //found an interval 2 times shorter than TE, this is noise
             bin_raw_debug("%d  ", data_temp);
@@ -856,7 +875,7 @@ static bool
                         false, instance->data, ind++, BIN_RAW_BUF_DATA_SIZE);
                 }
                 if(ind == BIN_RAW_BUF_DATA_SIZE * 8) {
-                    i = instance->data_raw_ind;
+                    i = data_raw_ind;
                     break;
                 }
             }
@@ -924,7 +943,7 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
 
         bin_raw_debug("%ld %ld :", (int32_t)rssi, (int32_t)instance->adaptive_threshold_rssi);
         if(rssi > (instance->adaptive_threshold_rssi + BIN_RAW_DELTA_RSSI)) {
-            if(!subghz_protocol_decoder_bin_raw_take_capture(instance)) {
+            if(!subghz_protocol_decoder_bin_raw_buffers(instance, true)) {
                 // Retry on the next signal rather than every tick of this one.
                 instance->decoder.parser_step = BinRAWDecoderStepNoParse;
                 break;
@@ -960,8 +979,11 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
 #endif
             instance->decoder.parser_step = BinRAWDecoderStepReset;
             instance->generic.data_count_bit = 0;
-            if(instance->data_raw_ind >= BIN_RAW_BUF_MIN_DATA_COUNT) {
-                if(subghz_protocol_bin_raw_check_remote_controller(instance)) {
+            const size_t data_raw_ind = instance->data_raw_ind;
+            if(data_raw_ind >= BIN_RAW_BUF_MIN_DATA_COUNT) {
+                // A reset by the radio thread meanwhile cancels the entry: it changes the step
+                if(subghz_protocol_bin_raw_check_remote_controller(instance, data_raw_ind) &&
+                   (instance->decoder.parser_step == BinRAWDecoderStepReset)) {
                     bin_raw_debug_tag(TAG, "Sequence found\r\n");
                     bin_raw_debug("\tind  byte_bias\tbit_count\t\tbin_data");
                     uint16_t i = 0;
@@ -1077,12 +1099,8 @@ SubGhzProtocolStatus
     SubGhzProtocolStatus res = SubGhzProtocolStatusError;
     uint32_t temp_data = 0;
 
-    // Stored records need decoded bytes, but do not need the live pulse buffer.
-    if(!instance->data) {
-        if(memmgr_heap_get_max_free_block() < BIN_RAW_BUF_RAW_SIZE + 256U) {
-            return SubGhzProtocolStatusErrorParserOthers;
-        }
-        instance->data = malloc(BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));
+    if(!subghz_protocol_decoder_bin_raw_buffers(instance, false)) {
+        return SubGhzProtocolStatusErrorParserOthers;
     }
     memset(instance->data, 0, BIN_RAW_BUF_DATA_SIZE);
 

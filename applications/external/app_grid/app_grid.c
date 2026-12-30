@@ -1,6 +1,7 @@
 /*
  * App Grid - the Flipper side: finds the apps on the SD card, remembers pins
- * and recents, and starts the chosen app as this one exits. grid.c is the UI.
+ * and recents, and starts the chosen app as this one exits.
+ * The grid, renderer and themes also run in the desktop simulator.
  *
  * The grid from the last run is shown straight away. A thread then checks it
  * against the card, and reads only the apps that are new or replaced.

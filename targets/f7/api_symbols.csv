@@ -1,5 +1,5 @@
 entry,status,name,type,params
-Version,+,88.43,,
+Version,+,88.45,,
 Header,+,applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h,,
 Header,+,applications/main/archive/helpers/archive_helpers_ext.h,,
 Header,+,applications/services/applications.h,,
@@ -11,6 +11,7 @@ Header,+,applications/services/dialogs/dialogs.h,,
 Header,+,applications/services/dolphin/dolphin.h,,
 Header,+,applications/services/dolphin/helpers/dolphin_state.h,,
 Header,+,applications/services/expansion/expansion.h,,
+Header,+,applications/services/gps/gps.h,,
 Header,+,applications/services/gui/elements.h,,
 Header,+,applications/services/gui/gui.h,,
 Header,+,applications/services/gui/icon_i.h,,
@@ -41,6 +42,7 @@ Header,+,applications/services/input/input.h,,
 Header,+,applications/services/loader/firmware_api/firmware_api.h,,
 Header,+,applications/services/loader/loader.h,,
 Header,+,applications/services/locale/locale.h,,
+Header,+,applications/services/network/network.h,,
 Header,+,applications/services/notification/notification.h,,
 Header,+,applications/services/notification/notification_messages.h,,
 Header,+,applications/services/power/power_service/power.h,,
@@ -250,6 +252,7 @@ Header,+,lib/subghz/protocols/raw.h,,
 Header,+,lib/subghz/receiver.h,,
 Header,+,lib/subghz/registry.h,,
 Header,+,lib/subghz/subghz_file_encoder_worker.h,,
+Header,+,lib/subghz/subghz_ignore_list.h,,
 Header,+,lib/subghz/subghz_protocol_registry.h,,
 Header,+,lib/subghz/subghz_setting.h,,
 Header,+,lib/subghz/subghz_tx_rx_worker.h,,
@@ -2174,6 +2177,11 @@ Function,-,getenv,char*,const char*
 Function,-,gets,char*,char*
 Function,-,getsubopt,int,"char**, char* const*, char**"
 Function,-,getw,int,FILE*
+Function,+,gps_report_location,_Bool,"Gps*, const GpsLocation*"
+Function,+,gps_request_location,_Bool,Gps*
+Function,+,gps_request_stream,_Bool,"Gps*, uint8_t"
+Function,+,gps_set_location_callback,void,"Gps*, GpsLocationCallback, void*"
+Function,+,gps_stop_stream,_Bool,Gps*
 Function,+,gui_add_framebuffer_callback,void,"Gui*, GuiCanvasCommitCallback, void*"
 Function,+,gui_add_view_port,void,"Gui*, ViewPort*, GuiLayer"
 Function,+,gui_direct_draw_acquire,Canvas*,Gui*
@@ -3148,6 +3156,13 @@ Function,-,nanl,long double,const char*
 Function,-,nearbyint,double,double
 Function,-,nearbyintf,float,float
 Function,-,nearbyintl,long double,long double
+Function,+,network_close,_Bool,"Network*, uint32_t"
+Function,+,network_connect,_Bool,"Network*, uint32_t, const char*, uint16_t, NetworkProtocol, uint32_t"
+Function,+,network_http_request,_Bool,"Network*, uint32_t, const NetworkHttpRequest*"
+Function,+,network_send,_Bool,"Network*, uint32_t, const uint8_t*, size_t"
+Function,+,network_set_event_callback,void,"Network*, NetworkEventCallback, void*"
+Function,+,network_websocket_open,_Bool,"Network*, uint32_t, const char*, const char*, uint32_t"
+Function,+,network_websocket_send,_Bool,"Network*, uint32_t, const uint8_t*, size_t, _Bool"
 Function,-,nextafter,double,"double, double"
 Function,-,nextafterf,float,"float, float"
 Function,-,nextafterl,long double,"long double, long double"
@@ -3856,6 +3871,11 @@ Function,+,subghz_file_encoder_worker_get_text_progress,void,"SubGhzFileEncoderW
 Function,+,subghz_file_encoder_worker_is_running,_Bool,SubGhzFileEncoderWorker*
 Function,+,subghz_file_encoder_worker_start,_Bool,"SubGhzFileEncoderWorker*, const char*, const char*"
 Function,+,subghz_file_encoder_worker_stop,void,SubGhzFileEncoderWorker*
+Function,+,subghz_ignore_list_alloc,SubGhzIgnoreList*,
+Function,+,subghz_ignore_list_free,void,SubGhzIgnoreList*
+Function,+,subghz_ignore_list_get,_Bool,"const SubGhzIgnoreList*, const SubGhzProtocol*"
+Function,+,subghz_ignore_list_is_empty,_Bool,const SubGhzIgnoreList*
+Function,+,subghz_ignore_list_set,void,"SubGhzIgnoreList*, const SubGhzProtocol*, _Bool"
 Function,+,subghz_keystore_alloc,SubGhzKeystore*,
 Function,+,subghz_keystore_free,void,SubGhzKeystore*
 Function,+,subghz_keystore_get_data,SubGhzKeyArray_t*,SubGhzKeystore*
